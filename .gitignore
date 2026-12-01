@@ -1,0 +1,14 @@
+# 依赖 / 虚拟环境
+node_modules/
+.venv/
+wheels/
+searxng/
+
+# 运行时产物
+downloads/
+settings.json
+*.log
+
+# 系统
+.DS_Store
+Thumbs.db

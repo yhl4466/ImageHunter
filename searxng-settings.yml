@@ -1,0 +1,42 @@
+use_default_settings: true
+
+general:
+  instance_name: "ImageHunter Local SearXNG"
+  donation_url: false
+  contact_url: false
+
+server:
+  port: 8888
+  bind_address: "127.0.0.1"
+  secret_key: "imagehunter-local-secret-change-me"
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+outgoing:
+  request_timeout: 8.0
+  max_request_timeout: 15.0
+  # 让 SearXNG 的出站请求也走 SteadyLink,否则 Google/Bing 等引擎照样连不上
+  proxies:
+    all://:
+      - http://127.0.0.1:10901
+
+ui:
+  static_use_hash: true
+
+engines:
+  - name: bing images
+    disabled: false
+  - name: google images
+    disabled: false
+  - name: duckduckgo images
+    disabled: false
+  - name: qwant images
+    disabled: false
