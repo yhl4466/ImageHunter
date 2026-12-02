@@ -1,5 +1,14 @@
 # ImageHunter 2.0 · 自主图片采集工作站
 
+<p align="center">
+  <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-37%20passing-brightgreen"></a>
+  <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
+  <a href="https://sharp.pixelplumbing.com/"><img alt="sharp" src="https://img.shields.io/badge/image%20inspector-sharp-99CC00"></a>
+  <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
+  <a href="https://github.com/yhl4466/ImageHunter/commits/main"><img alt="last commit" src="https://img.shields.io/github/last-commit/yhl4466/ImageHunter"></a>
+</p>
+
 从"多源图片搜索器"升级为**主动探索公开网页、递归发现图片、分析资源、管理采集任务**的图片采集系统。
 保留原有 19 个图源搜索与下载能力,新增真正的爬虫内核、SQLite 持久化、任务生命周期与任务中心界面。
 
@@ -28,37 +37,45 @@
 
 要求:Node.js ≥ 22.5(Node 24 已验证)。
 
-\`\`\`bash
+```bash
 npm install          # 仅安装 sharp(图片分析);缺失时系统自动降级
 npm start            # 或 node server.mjs
-# 打开 http://127.0.0.1:8787  → 任务中心
+# 打开 http://127.0.0.1:8787          → 任务中心
 #      http://127.0.0.1:8787/search.html → 旧版多源搜索
-\`\`\`
+```
 
 环境变量:
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| \`PORT\` | 8787 | 监听端口(仅绑定 127.0.0.1) |
-| \`IH_DB\` | \`data/imagehunter.db\` | SQLite 数据库路径 |
-| \`IH_ALLOW_PRIVATE\` | 不设置 | **仅供自动化测试**,允许抓取 127.0.0.1;生产不要开启 |
+| `PORT» | 8787 | 监听端口(仅绑定 127.0.0.1) |
+| `IH_DB» | `data/imagehunter.db» | SQLite 数据库路径 |
+| `IH_ALLOW_PRIVATE» | 不设置 | **仅供自动化测试**,允许抓取 127.0.0.1;生产不要开启 |
 
 运行测试:
 
-\`\`\`bash
+```bash
 npm test             # node --test "tests/*.test.mjs"  —— 37 项
-\`\`\`
+```
 
 ## 三、四种工作模式
 
-1. **多源搜索**(旧版页面 \`/search.html\`):输入关键词,同时查询多个图源,按授权策略过滤后流式展示,可单张/批量下载。
-2. **单网站递归**:任务中心 → 新建任务 → 填入 \`https://site/gallery/\` → 设置深度/页面数/并发 → 创建启动。
+1. **多源搜索**(旧版页面 `/search.html»):输入关键词,同时查询多个图源,按授权策略过滤后流式展示,可单张/批量下载。
+2. **单网站递归**:任务中心 → 新建任务 → 填入 `https://site/gallery/» → 设置深度/页面数/并发 → 创建启动。
 3. **多网站探索**:同上,种子 URL 每行一个;每个站点独立域名预算与队列。
-4. **持续监控**:模式选"持续监控",在任务配置里给 \`monitorIntervalMs\`(最小 5 分钟),到期自动增量重跑。
+4. **持续监控**:模式选"持续监控",在任务配置里给 `monitorIntervalMs»(最小 5 分钟),到期自动增量重跑。
 
-## 四、架构
+## 四、界面预览
 
-\`\`\`
+| 总览 | 新建任务 |
+| --- | --- |
+| ![总览](screenshots/ui-dashboard.png) | ![新建任务](screenshots/ui-new.png) |
+| **任务详情** | **图片库** |
+| ![任务详情](screenshots/ui-task-detail.png) | ![图片库](screenshots/ui-library.png) |
+
+## 五、架构
+
+```
 core/                 爬虫内核(零依赖)
   url-utils.mjs       URL 规范化 / 作用域 / 图片判定
   ssrf.mjs            SSRF 防护 + DNS 连接期锁定
@@ -83,13 +100,13 @@ services/
 public/               前端(无构建):index.html 任务中心 + search.html 旧版搜索
 server.mjs            旧接口原样保留 + 挂载新 API
 tests/                node:test 用例(37 项)
-\`\`\`
+```
 
-## 五、主要 API
+## 六、主要 API
 
-新接口统一返回 \`{ ok:true, data }\` 或 \`{ ok:false, error:{code,message} }\`。完整说明见 [docs/API.md](docs/API.md)。
+新接口统一返回 `{ ok:true, data }» 或 `{ ok:false, error:{code,message} }»。完整说明见 [docs/API.md](docs/API.md)。
 
-\`\`\`
+```
 POST   /api/tasks                     创建任务 {name,mode,config,autoStart}
 GET    /api/tasks                     任务列表
 GET    /api/tasks/:id                 任务详情(含实时统计)
@@ -103,31 +120,31 @@ DELETE /api/assets/:id
 POST   /api/assets/batch-download     {ids:[]} 或 {taskId,limit}
 GET    /api/events?taskId=            SSE 事件流
 GET    /api/system/health|stats|config
-\`\`\`
+```
 
-旧接口(保持不变):\`/api/config\`、\`/api/search\`、\`/api/search/stream\`、\`/api/thumb\`、\`/api/download\`、\`/api/reveal\`。
+旧接口(保持不变):`/api/config»、`/api/search»、`/api/search/stream»、`/api/thumb»、`/api/download»、`/api/reveal»。
 
-## 六、数据保存位置
+## 七、数据保存位置
 
 | 内容 | 位置 |
 | --- | --- |
-| 数据库 | \`data/imagehunter.db\`(WAL,自动迁移) |
-| 采集下载 | \`downloads/crawl/<taskId>/\` |
-| 搜索下载 | \`downloads/<关键词>/ + index.json\`(旧版行为不变) |
-| 设置 | \`settings.json\` |
+| 数据库 | `data/imagehunter.db»(WAL,自动迁移) |
+| 采集下载 | `downloads/crawl/<taskId>/» |
+| 搜索下载 | `downloads/<关键词>/ + index.json»(旧版行为不变) |
+| 设置 | `settings.json» |
 
 图片文件与数据库分离:库里只存路径与元数据。
 
-## 七、安全说明
+## 八、安全说明
 
 - 只允许 http/https;拒绝 localhost、内网段、链路本地、组播、IPv4-mapped IPv6、NAT64 内嵌地址。
 - DNS 解析结果在**连接时**再次校验(lookup 锁定),避免 DNS 重绑定;每次重定向重新校验目标;代理模式下同样先校验目标地址。
 - 响应体有上限,解压后另有上限,防压缩炸弹。
 - 下载内容按文件头判断真实类型,不以 Content-Type 为准;文件名做路径穿越防护;SVG 默认不落盘。
-- 授权状态默认 \`unknown\`,不把搜索引擎的筛选条件当成已核实许可;来源页与发现时间可追溯。
+- 授权状态默认 `unknown»,不把搜索引擎的筛选条件当成已核实许可;来源页与发现时间可追溯。
 - 不实现登录绕过、验证码破解、付费墙绕过。
 
-## 八、已知限制
+## 九、已知限制
 
 - 浏览器渲染按"内容稀薄"触发,不保证覆盖所有 JS 站点(例如需要登录或复杂交互的页面)。
 - pHash 依赖 sharp;未安装时降级为 SHA-256 去重 + 基础尺寸嗅探。
@@ -135,7 +152,7 @@ GET    /api/system/health|stats|config
 - 跨域抓取默认关闭,只在显式允许的域名内探索。
 - 代理是任务级开关,不会自动对所有任务生效。
 
-## 九、常见问题
+## 十、常见问题
 
 **抓不到图片?** 先看任务日志:可能是 JS 渲染站点(打开"JS 渲染兜底")、robots 禁止、或超出 maxPages。
 
@@ -144,3 +161,9 @@ GET    /api/system/health|stats|config
 **重启后任务没继续?** 服务启动会自动恢复 RUNNING/QUEUED 任务,PAUSED 任务保持暂停;崩溃遗留的 running URL 会退回 pending。
 
 **代理怎么用?** 旧版设置里填好代理地址;新建任务时"网络通道"选"走代理",该任务才走代理,失败会自动回退直连。
+
+## 十一、文档
+
+- [API 说明](docs/API.md)
+- [验收报告](docs/ACCEPTANCE.md)
+- [Phase 0 审查与实施计划](docs/REVIEW-AND-PLAN.md)
