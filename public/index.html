@@ -3,102 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ImageHunter · 万能图片搜索</title>
-<link rel="stylesheet" href="/style.css">
+<title>ImageHunter 2.0 · 图片采集工作站</title>
+<link rel="stylesheet" href="/ui.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">◈</span> ImageHunter <em>万能图片搜索</em></div>
-  <form id="searchForm" class="searchbar">
-    <input id="q" type="search" placeholder="关键词用空格分隔;同一含义的多种写法用 | 分组,如:二次元 魔女之旅|elaina 伊蕾娜|伊蕾娜" autocomplete="off">
-    <button type="submit" id="go">搜索</button>
-  </form>
-  <button id="openSettings" class="ghost" title="设置">⚙ 设置</button>
-</header>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="logo">◈</span><div><b>ImageHunter</b><small>2.0 采集工作站</small></div></div>
+    <nav class="nav" id="nav">
+      <a href="#/dashboard" data-page="dashboard"><span>▤</span>总览</a>
+      <a href="#/new" data-page="new"><span>＋</span>新建任务</a>
+      <a href="#/tasks" data-page="tasks"><span>▦</span>任务管理</a>
+      <a href="#/explorer" data-page="explorer"><span>⌘</span>网页探索</a>
+      <a href="#/library" data-page="library"><span>▧</span>图片库</a>
+      <a href="#/logs" data-page="logs"><span>≡</span>日志</a>
+      <a href="#/settings" data-page="settings"><span>⚙</span>设置</a>
+      <a href="/search.html" class="legacy"><span>⌕</span>旧版搜索</a>
+    </nav>
+    <div class="side-foot" id="health">连接中…</div>
+  </aside>
 
-<div class="policy" id="policyBar">
-  <span id="policyText">安全模式:只抓取并展示<strong>可公开使用</strong>的图片(公有领域 / CC / 免费共享)</span>
-  <button id="policyFix" class="link">修改</button>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs">总览</div>
+      <div class="live"><span class="dot" id="liveDot"></span><span id="liveText">实时事件未连接</span></div>
+    </header>
+    <section id="view" class="view"></section>
+  </main>
 </div>
-
-<div class="engines" id="engineBar"></div>
-
-<main>
-  <div class="statusrow">
-    <div class="status" id="status">输入关键词开始搜索</div>
-    <div class="kw" id="kw"></div>
-  </div>
-  <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
-  <section class="grid" id="grid"></section>
-  <div class="empty" id="empty" hidden></div>
-</main>
-
-<div class="selbar" id="selbar" hidden>
-  <span id="selcount">已选 0 张</span>
-  <button id="selAll" class="ghost">全选</button>
-  <button id="selNone" class="ghost">清空</button>
-  <button id="dlSel" class="primary">批量下载</button>
-</div>
-
-<aside class="drawer" id="drawer" hidden>
-  <div class="drawer-head"><h2>设置</h2><button id="closeSettings" class="ghost">✕</button></div>
-  <div class="drawer-body">
-    <section class="field">
-      <label class="rowline"><span>安全模式<small>只抓取并展示可公开使用的图片</small></span><input type="checkbox" id="safeMode"></label>
-    </section>
-
-    <section class="field danger">
-      <label class="rowline"><span>允许抓取非公开使用图片<small>关闭安全模式,去抓未授权 / 版权受限的图</small></span><input type="checkbox" id="allowRestricted"></label>
-      <div class="warn" id="warn" hidden>
-        <p>⚠ 开启后程序会抓取授权未知或版权受限的图片。<strong>仅供个人研究浏览;图片版权归原作者,任何使用、传播、商用后果由操作人自行承担。</strong></p>
-        <label class="rowline small"><span>我已了解并自行承担使用后果</span><input type="checkbox" id="ack"></label>
-      </div>
-    </section>
-
-    <section class="field">
-      <label class="rowline"><span>多关键词匹配<small>all=每个词都要命中,any=命中任一,off=不过滤</small></span>
-        <select id="matchMode">
-          <option value="all">全部命中</option>
-          <option value="any">至少一个</option>
-          <option value="off">不过滤</option>
-        </select>
-      </label>
-    </section>
-
-    <section class="field">
-      <label class="rowline"><span>走本地代理<small>SteadyLink 的 HTTP 端口,用于访问被墙站点</small></span><input type="checkbox" id="useProxy"></label>
-      <label class="rowline"><span>代理地址</span><input type="text" id="proxy" placeholder="http://127.0.0.1:10901"></label>
-      <label class="rowline"><span>SearXNG 地址<small>自建实例,留空则不启用;需开启 json 输出</small></span><input type="text" id="searx" placeholder="http://127.0.0.1:8888"></label>
-    </section>
-
-    <section class="field">
-      <span class="field-title">图库 API Key(可选,用于 Unsplash / Pexels)</span>
-      <label class="rowline"><span>Unsplash Access Key</span><input type="password" id="keyUnsplash" placeholder="不填则跳过该来源"></label>
-      <label class="rowline"><span>Pexels API Key</span><input type="password" id="keyPexels" placeholder="不填则跳过该来源"></label>
-      <label class="rowline"><span>Pixabay API Key</span><input type="password" id="keyPixabay" placeholder="不填则跳过该来源"></label>
-      <label class="rowline"><span>Flickr API Key</span><input type="password" id="keyFlickr" placeholder="不填则跳过该来源"></label>
-    </section>
-
-    <section class="field">
-      <span class="field-title">图片来源</span>
-      <div id="engineList" class="enginelist"></div>
-    </section>
-
-    <section class="field">
-      <label class="rowline"><span>每个来源结果数</span><input type="number" id="perEngine" min="5" max="60" step="5"></label>
-      <label class="rowline"><span>下载并发数</span><input type="number" id="concurrency" min="1" max="8"></label>
-      <label class="rowline"><span>下载目录(相对本程序)</span><input type="text" id="downloadDir"></label>
-    </section>
-
-    <div class="drawer-foot">
-      <button id="save" class="primary">保存设置</button>
-      <button id="cancel" class="ghost">取消</button>
-    </div>
-  </div>
-</aside>
-<div class="mask" id="mask" hidden></div>
-
 <div class="toasts" id="toasts"></div>
-<script src="/app.js"></script>
+<div class="modal" id="modal" hidden><div class="modal-box" id="modalBox"></div></div>
+<script src="/ui.js"></script>
 </body>
 </html>

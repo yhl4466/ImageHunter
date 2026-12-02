@@ -1,275 +1,146 @@
-# ImageHunter · 多源图片搜索与下载器
+# ImageHunter 2.0 · 自主图片采集工作站
 
-一句话说清:输入关键词 → 同时向 **6 个不同性质的图源**发起搜索 → 按授权策略过滤 → 结果**流式**边到边展示 → 单张或批量下载。
+从"多源图片搜索器"升级为**主动探索公开网页、递归发现图片、分析资源、管理采集任务**的图片采集系统。
+保留原有 19 个图源搜索与下载能力,新增真正的爬虫内核、SQLite 持久化、任务生命周期与任务中心界面。
 
-## 为什么"网站数量"比"浏览器数量"重要
+## 一、它现在能做什么
 
-这里是 6 条**互不相同**的数据通道,不是同一个引擎换皮:
+| 能力 | 说明 |
+| --- | --- |
+| 多源图片搜索 | 原 19 个图源(Bing / Wikimedia / Openverse / DuckDuckGo / ArtStation / 360 / Wallhaven / Unsplash / Pexels / Flickr / Pixabay / 多家博物馆 API / SearXNG …),SSE 流式返回 |
+| 单站递归爬取 | 输入一个 URL,自动解析 HTML、发现内链、按深度/域名/优先级递归抓取,直到达到上限或队列排空 |
+| 多站探索 | 多个种子 URL 各自独立队列并行,互不干扰 |
+| 持续监控 | monitor 模式任务按 interval 到期自动增量重跑(已抓页面重新检查,已存图片不重复下载) |
+| URL Frontier | 待抓 / 进行中 / 完成 / 失败 / 延迟重试 / 被过滤 六态,SQLite 持久化,重启自动恢复 |
+| 页面抓取 | HTTP 抓取为默认;超时、重定向复检、gzip/br 解压、GBK 等编码、响应体上限、指数退避、每域名并发与间隔 |
+| 浏览器渲染兜底 | HTTP 拿到的内容"稀薄"(几乎没有正文与图片)时,用本机 Edge/Chrome(CDP)渲染后再解析,可识别 JS 动态插入的图片与链接 |
+| 代理通道 | 任务级开关:可走旧版设置里的 HTTP 代理(CONNECT 隧道),代理故障自动回退直连 |
+| robots.txt | 解析 User-agent / Disallow / Allow / Crawl-delay,默认遵守;并支持 Sitemap 发现 |
+| 图片提取 | img / srcset / picture / data-* 懒加载 / poster / og:image / twitter:image / JSON-LD / CSS background-image |
+| 图片分析 | SHA-256、格式、宽高、体积、动图帧数、EXIF 是否存在、pHash 感知哈希(sharp) |
+| 去重 | SHA-256 精确去重 + pHash 相似检索(汉明距离) |
+| 质量筛选 | 最低分辨率、最大/最小体积、允许格式、是否保留动图,下载时自动过滤 |
+| 资源库 | 筛选、搜索、缩略图、批量下载、批量删除、来源追溯 |
+| 任务中心 | 总览 / 新建任务 / 任务管理 / 网页探索 / 图片库 / 日志 / 设置 + SSE 实时刷新 |
+| 安全 | SSRF 防护(含 DNS 重绑定、重定向复检、IPv4-mapped IPv6)、响应体上限、路径穿越防护、SVG 默认拒存、授权状态不虚标 |
 
-| 来源 | 类型 | 授权信息 | 需要代理 | 说明 |
-| --- | --- | --- | --- | --- |
-| Bing 图片 | 通用图片搜索 | ✅ 只用其版权筛选(可免费使用) | ❌ | 中英文覆盖面最大 |
-| Wikimedia Commons | 知识库 | ✅ 逐张 CC/PD | ❌ | 质量高、许可明确 |
-| Openverse | 开放授权聚合 | ✅ CC / 公有领域(逐张) | ✅ | 聚合 Flickr 等 CC 库 |
-| DuckDuckGo 图片 | 通用图片搜索 | ❌ | ✅ | 结果量大;部分网络需代理 |
-| ArtStation | 创作社区 | ❌ | ✅ | 数字艺术/插画,会拉项目详情取大图 |
-| 360 图片 | 通用图片搜索 | ❌ | ❌ | 中文图源多 |
+## 二、快速开始
 
-安全模式只向"授权明确"的三家发请求(Bing 版权筛选 / Wikimedia / Openverse),
-结果只保留公有领域与 CC;"授权未知"的三家默认不爬。
+要求:Node.js ≥ 22.5(Node 24 已验证)。
 
-## 代理(解锁被墙站点)
+\`\`\`bash
+npm install          # 仅安装 sharp(图片分析);缺失时系统自动降级
+npm start            # 或 node server.mjs
+# 打开 http://127.0.0.1:8787  → 任务中心
+#      http://127.0.0.1:8787/search.html → 旧版多源搜索
+\`\`\`
 
-设置里填 SteadyLink 的 HTTP 端口(默认 `http://127.0.0.1:10901`),Openverse /
-DuckDuckGo / ArtStation 就会走代理。程序自带 CONNECT 隧道实现(Node 原生 fetch 不支持代理),
-也可以填任何 HTTP 代理,例如 `http://127.0.0.1:7890`。
+环境变量:
 
-关掉代理时,需要代理的来源会显示"需要代理"并自动跳过。
-
-## 多关键词与准确度
-
-搜索框用**空格分隔多个关键词**,例如:
-
-```
-二次元 魔女之旅 伊蕾娜
-```
-
-处理链路:
-
-1. **查询构建**:Bing / DuckDuckGo 会把每个词加引号变成短语(中文尤其明显);
-   Openverse / 360 用空格连接。
-2. **命中打分**:在每个结果的 标题 / URL / 来源页 / 标签 里找关键词,
-   标题命中 +2 分,其它字段 +1 分。
-3. **匹配模式**(设置里可切):
-   - `全部命中`(默认):每个关键词都要出现,精度最高
-   - `至少一个`:放宽召回
-   - `不过滤`:完全信任引擎
-4. **召回保护**:没有全部命中的结果时,先退到"命中任一";仍然没有就展示引擎原始结果并打上 **低相关** 角标。
-5. 单个关键词时引擎自身已排序,程序只在能验证时优先展示可验证的结果。
-
-实测:`魔女之旅 伊蕾娜` → 3 条全部是伊蕾娜(百度贴吧图集、手办、CORE 插画),
-不再混入同名的真人/风景图。
-
-## 流式展示(边爬边看)
-
-搜索走 `/api/search/stream`(SSE):
-
-- 每个引擎完成立刻推一批结果,前端 **append** 卡片并淡入
-- 顶部进度条按"已完成引擎 / 总引擎"推进
-- 引擎行实时变色:绿色=成功并显示数量与耗时,红色=失败原因
-- 全部完成后再补最终统计(总数 / 过滤数 / 总耗时)
-
-实测首个结果批次约 0.7s 出现(360),Bing 约 1s,Wikimedia 约 2s,Openverse 经代理约 4s。
-
-## 目录结构
-
-```
-image_hunter/
-├── server.mjs      HTTP 服务:静态页 + /api/search(/stream) /api/thumb /api/download /api/config
-├── engines.mjs     6 个图源适配器(每个就是一个 search(q, limit, ctx))
-├── proxy.mjs       HTTP CONNECT 隧道(给 Node 的 fetch 加代理能力)
-├── query.mjs       多关键词解析 / 查询构建 / 命中打分 / 匹配策略
-├── license.mjs     授权文本与 CC 代码 → 四档(pd / cc / unknown / restricted)
-├── settings.json   设置持久化
-├── downloads/      下载结果(<关键词>/ + index.json 记录 sha256)
-├── public/         index.html / app.js / style.css
-└── screenshots/    界面截图
-```
-
-## 快速开始
-
-```bash
-node image_hunter/server.mjs      # 需要 Node 18+,零依赖
-# 浏览器打开 http://127.0.0.1:8787
-```
-
-Windows 双击 `start_server.bat`。深链:`/?q=关键词`、`/?settings=1`。
-
-## API
-
-```bash
-# 流式(SSE,每行 data: {json})
-curl -N "http://127.0.0.1:8787/api/search/stream?q=%E4%BC%8A%E8%95%BE%E5%A8%9C&limit=20"
-
-# 一次性 JSON
-curl "http://127.0.0.1:8787/api/search?q=red%20panda&limit=20"
-
-# 下载
-curl -X POST http://127.0.0.1:8787/api/download -H "content-type: application/json" \
-  -d '{"query":"red panda","items":[{"url":"https://...","page":"https://...","title":"x"}]}'
-```
-
-SSE 事件:`start`(引擎清单/关键词/策略) → `engine`(单个来源完成或失败) → `items`(该来源的结果) → `done`(统计)。
-
-## 实现要点
-
-- **缩略图代理**:浏览器直连图床常被 referer 防盗链拦,统一由本地服务代取并缓存;
-  直连失败自动改走代理(Openverse/Flickr 图床必须走)。
-- **Bing 缩略图**:`ts*.mm.bing.net` 在部分网络被 RST,自动改写成 `th.bing.com` 同图入口。
-- **防 SSRF**:下载/代理只允许 http(s),DNS 解析后拒绝内网与保留地址,单图上限 30MB。
-- **去重**:搜索按原图 URL;下载按 sha256,重复图不会重复写盘。
-- **失败隔离**:每个来源独立 try/catch,一个挂掉不影响其他;错误原因显示在来源条上。
-
-## 已知限制
-
-- DuckDuckGo 在某些出口 IP 会返回 202 反爬挑战,界面会显示红色错误(不影响其他来源)。
-- ArtStation 只取项目封面 + 前 10 个项目的详情大图,数量受此限制。
-- Bing 的"版权筛选"是 Bing 自己标的,不代表法律意义上的授权,商用前请点"来源页"核对。
-- 站点改版可能让某个来源失效,改对应适配器即可(接口签名统一为 `search(q, limit, ctx)`)。
-
-## 授权与免责
-
-图片版权归原作者。程序默认只抓取并展示"声称可公开使用"的图片;开启"允许抓取非公开使用图片"
-后抓取/使用的一切后果由操作人自行承担。仅供个人学习研究,请遵守目标站点服务条款与 robots。
-## 语义组:一次搜索吃下中英日多种写法
-
-同一含义的多个写法用 `|` 分组,组内**任一命中即可**,组与组之间**要全中**:
-
-```
-二次元 魔女之旅|elaina 伊蕾娜|伊蕾娜
-```
-
-- 拉丁字母来源(Openverse / Wikimedia / ArtStation / 各家馆藏 / booru)会**自动挑英文那一个词**去查
-- 中文来源(Bing / 360)用中文那一个
-- 同一个词被多个组选中时会去重,不会出现 `elaina elaina`
-- 匹配时按"组"计命中:英文结果命中 `elaina` 就同时满足两个组,不会被中文词误杀
-
-## 来源清单(16 条通道)
-
-| 分组 | 来源 | 授权 | 代理 | 备注 |
-| --- | --- | --- | --- | --- |
-| 搜索引擎 | Bing 图片 | ✅ 版权筛选 | ❌ | 主力 |
-| 搜索引擎 | DuckDuckGo | ❌ | ✅ | 出口 IP 被 202 挑战,常失败 |
-| 搜索引擎 | 360 图片 | ❌ | ❌ | 中文图源 |
-| 知识库 | Wikimedia Commons | ✅ | ❌ | CC/PD |
-| 开放授权 | Openverse | ✅ | ✅ | CC/PD 聚合 |
-| 创作社区 | ArtStation | ❌ | ✅ | 拉详情取大图 |
-| 壁纸 | Wallhaven | ❌ | ✅ | SFW 壁纸 |
-| 公共领域馆藏 | 芝加哥艺术博物馆 | ✅ PD | ✅ | IIIF 高清 |
-| 公共领域馆藏 | 克利夫兰艺术博物馆 | ✅ CC0 | ✅ | 开放获取 |
-| 公共领域馆藏 | NASA 图像库 | ✅ PD | ✅ | 航天/地球 |
-| 公共领域馆藏 | 美国国会图书馆 | ✅ PD | ✅ | 历史照片 |
-| 免费图库 | Unsplash / Pexels / Pixabay | ✅ 免费商用 | ✅ | **需自行申请 Key** |
-| 站点定向 | Pixiv / Danbooru | ✅ Bing 版权筛选 | ❌ | 用 Bing `site:` 索引,目前已失效(见下) |
-
-## 扩大广度:我实测过的结论
-
-**能加、已加(无需 Key)**
-
-- 博物馆/档案馆的开放接口:artic.edu、clevelandart、NASA images、loc.gov —— 都是公有领域,而且返回字段规整,是最划算的广度来源
-- Wallhaven:壁纸站,有 SFW 过滤,API 免费
-
-**能加、需要 Key(已留好输入框)**
-
-- Unsplash、Pexels、Pixabay:免费额度够个人用,申请 1 分钟
-
-**想加但被挡住的(实测结论)**
-
-| 目标 | 结果 | 原因 |
+| 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| Danbooru / Safebooru / Konachan | 403 | Cloudflare JS 挑战,非浏览器内核过不去 |
-| Gelbooru | 429 | 限流 |
-| Reddit | 403 | 无 OAuth 拒绝 |
-| Google / Baidu / Sogou | 超时 / Forbid spider | 反爬 |
-| DuckDuckGo | 202 challenge | 同上,JS 挑战 |
-| Pinterest / Instagram / Pixiv / DeviantArt | 需登录 | 无公开检索接口 |
+| \`PORT\` | 8787 | 监听端口(仅绑定 127.0.0.1) |
+| \`IH_DB\` | \`data/imagehunter.db\` | SQLite 数据库路径 |
+| \`IH_ALLOW_PRIVATE\` | 不设置 | **仅供自动化测试**,允许抓取 127.0.0.1;生产不要开启 |
 
-**还没试但值得做的**
+运行测试:
 
-- 自建 **SearXNG** 实例(JSON 输出),一个接口聚合几十个引擎,是"广度"的最优解
-- Flickr API、Europeana、Smithsonian、Rijksmuseum(都要 Key,但都是 CC/PD 富矿)
-- Internet Archive advancedsearch + `services/img`,可挖老照片
-- TMDB(海报)、Cover Art Archive(唱片封面),垂直但量大
+\`\`\`bash
+npm test             # node --test "tests/*.test.mjs"  —— 37 项
+\`\`\`
 
-结论:**广度靠"接口型来源"而不是"爬网页"**。凡是提供公开 JSON 的(博物馆、开放图库、聚合器)都能稳定接;
-凡是靠 JS 渲染 + Cloudflare 的(boory 站、社交平台),要么用官方 API/Key,要么必须上真浏览器内核。
-## SearXNG 接入(自建实例)
+## 三、四种工作模式
 
-SearXNG 是一个能把几十个搜索引擎聚合成一个接口的开源服务。程序里已内置 `searx` 适配器,
-在 **设置 → SearXNG 地址** 填实例地址即可启用(默认留空不启用)。
+1. **多源搜索**(旧版页面 \`/search.html\`):输入关键词,同时查询多个图源,按授权策略过滤后流式展示,可单张/批量下载。
+2. **单网站递归**:任务中心 → 新建任务 → 填入 \`https://site/gallery/\` → 设置深度/页面数/并发 → 创建启动。
+3. **多网站探索**:同上,种子 URL 每行一个;每个站点独立域名预算与队列。
+4. **持续监控**:模式选"持续监控",在任务配置里给 \`monitorIntervalMs\`(最小 5 分钟),到期自动增量重跑。
 
-> 我实测了 6 个公共实例(search.be / searxng.site / opnxng / priv.au / baresearch / tiekoetter):
-> 要么关闭了 JSON 输出(返回 HTML)、要么 429 / 人机校验,**没有一个能直接当 API 用**。
-> 所以需要用自己跑一个,官方推荐 Docker 一行:
+## 四、架构
 
-```bash
-docker run -d --name searxng -p 8888:8080 \
-  -v "$PWD/searxng:/etc/searxng" searxng/searxng
-```
+\`\`\`
+core/                 爬虫内核(零依赖)
+  url-utils.mjs       URL 规范化 / 作用域 / 图片判定
+  ssrf.mjs            SSRF 防护 + DNS 连接期锁定
+  fetcher.mjs         HTTP 抓取(重定向复检、限流、重试、编码、压缩、代理通道)
+  robots.mjs          robots.txt 解析与缓存
+  parser.mjs          容错 HTML 解析(图片/链接/元数据/CSS/JSON-LD)
+  image-extractor.mjs 图片候选 → 标准资源对象
+  discovery.mjs       链接发现与优先级
+  sitemap.mjs         robots/Sitemap 发现
+  browser-fallback.mjs 内容稀薄时用无头浏览器渲染
+  frontier.mjs        URL 队列(可注入持久化)
+  crawler.mjs         递归抓取调度器(暂停/恢复/取消/统计)
+  inspector.mjs       SHA-256 / 尺寸 / 格式 / pHash
+  downloader.mjs      安全下载(真实类型校验、路径穿越防护)
+storage/              SQLite(自动初始化 + 版本迁移)
+  db.mjs  tasks.mjs  urls.mjs  assets.mjs  logs.mjs  sources.mjs
+services/
+  event-service.mjs   SSE 事件中心(断线补发)
+  task-service.mjs    任务生命周期 + 恢复 + 监控调度
+  download-service.mjs 批量下载 + 质量筛选 + 去重
+  api-routes.mjs      新 API 路由
+public/               前端(无构建):index.html 任务中心 + search.html 旧版搜索
+server.mjs            旧接口原样保留 + 挂载新 API
+tests/                node:test 用例(37 项)
+\`\`\`
 
-然后:
+## 五、主要 API
 
-1. 打开 `http://127.0.0.1:8888`,能搜就说明起来了
-2. 编辑挂载出来的 `settings.yml`,确认 `search.formats` 里有 `json`:
-   ```yaml
-   search:
-     formats: [html, json]
-   ```
-3. 如果实例所在网络也需要代理,在 `outgoing:` 里配 `proxies:` 指向 SteadyLink(10901)
-4. 回到本程序设置里填 `http://127.0.0.1:8888`,勾选 SearXNG 来源
+新接口统一返回 \`{ ok:true, data }\` 或 \`{ ok:false, error:{code,message} }\`。完整说明见 [docs/API.md](docs/API.md)。
 
-## 非公有图片的广度
+\`\`\`
+POST   /api/tasks                     创建任务 {name,mode,config,autoStart}
+GET    /api/tasks                     任务列表
+GET    /api/tasks/:id                 任务详情(含实时统计)
+POST   /api/tasks/:id/start|pause|resume|cancel|retry
+DELETE /api/tasks/:id
+GET    /api/tasks/:id/stats           队列/资源/实时快照
+GET    /api/tasks/:id/queue|pages|logs|tree
+GET    /api/assets                    资源库(筛选/搜索/排序/分页)
+GET    /api/assets/:id|:id/thumb|:id/file
+DELETE /api/assets/:id
+POST   /api/assets/batch-download     {ids:[]} 或 {taskId,limit}
+GET    /api/events?taskId=            SSE 事件流
+GET    /api/system/health|stats|config
+\`\`\`
 
-"非公有"(授权未知 / 版权图)这一侧多了两条:
+旧接口(保持不变):\`/api/config\`、\`/api/search\`、\`/api/search/stream\`、\`/api/thumb\`、\`/api/download\`、\`/api/reveal\`。
 
-- **Bing 全量(未过滤)**:同一套 Bing 接口但不加版权筛选,结果量明显更大,标注"授权未知"。
-  只在关闭安全模式时启用——这正是"看得多"和"用得合法"之间的开关。
-- **SearXNG**:实例里配好 Bing / Google / Qwant / Brave 等引擎后,一次请求就能拿到十几家的图。
+## 六、数据保存位置
 
-实测(查询"猫",全部模式):**40 条**,其中 Bing 10 + Bing 全量 10 + Wikimedia 10 + Openverse 10,
-另有 ArtStation / 360 / Wallhaven / 芝加哥馆藏 各自返回但被相关性过滤。来源总数 **18 个**。
+| 内容 | 位置 |
+| --- | --- |
+| 数据库 | \`data/imagehunter.db\`(WAL,自动迁移) |
+| 采集下载 | \`downloads/crawl/<taskId>/\` |
+| 搜索下载 | \`downloads/<关键词>/ + index.json\`(旧版行为不变) |
+| 设置 | \`settings.json\` |
 
-## 还想更广?按这个优先级加
+图片文件与数据库分离:库里只存路径与元数据。
 
-| 优先级 | 目标 | 方式 | 代价 |
-| --- | --- | --- | --- |
-| 1 | Flickr | 官方 API(免费 Key) | 有逐张授权字段,量大 |
-| 2 | SearXNG | 自建实例 | 一次聚合几十个引擎 |
-| 3 | Yandex / Brave / Qwant | 官方 API(部分要 Key) | 需代理 |
-| 4 | Imgur / Giphy / Tenor | 官方 API(Key) | 动图/梗图 |
-| 5 | Reddit / DeviantArt / Pixiv | OAuth | 要写授权流程 |
+## 七、安全说明
 
-反例(别浪费时间):Instagram、Pinterest、Behance、Tumblr 都没有可用的公开检索接口;
-Google/Baidu/Sogou 的反爬会直接拒;Danbooru 系全在 Cloudflare 后面,除非上真浏览器内核。
-## 浏览器内核:不用下载
+- 只允许 http/https;拒绝 localhost、内网段、链路本地、组播、IPv4-mapped IPv6、NAT64 内嵌地址。
+- DNS 解析结果在**连接时**再次校验(lookup 锁定),避免 DNS 重绑定;每次重定向重新校验目标;代理模式下同样先校验目标地址。
+- 响应体有上限,解压后另有上限,防压缩炸弹。
+- 下载内容按文件头判断真实类型,不以 Content-Type 为准;文件名做路径穿越防护;SVG 默认不落盘。
+- 授权状态默认 \`unknown\`,不把搜索引擎的筛选条件当成已核实许可;来源页与发现时间可追溯。
+- 不实现登录绕过、验证码破解、付费墙绕过。
 
-程序里的 `browser.mjs` 直接驱动**你机器上已有的 Edge**(CDP 协议,Node 24 自带 WebSocket,零依赖)。
+## 八、已知限制
 
-- 第一次用到时会在后台拉起一个 Edge 实例(默认无头,可用 `IH_VISIBLE=1` 改成可见窗口)
-- 它是给"必须执行 JS 才能拿数据"的站点准备的通用通道,不是给 DDG/Danbooru 用的
+- 浏览器渲染按"内容稀薄"触发,不保证覆盖所有 JS 站点(例如需要登录或复杂交互的页面)。
+- pHash 依赖 sharp;未安装时降级为 SHA-256 去重 + 基础尺寸嗅探。
+- 监控调度基于轮询(30 秒检查一次),不是精确 cron。
+- 跨域抓取默认关闭,只在显式允许的域名内探索。
+- 代理是任务级开关,不会自动对所有任务生效。
 
-**只有想用 Playwright 自带 Chromium 时才需要下载**:
+## 九、常见问题
 
-```bash
-npm i -D playwright && npx playwright install chromium   # 约 130MB
-```
+**抓不到图片?** 先看任务日志:可能是 JS 渲染站点(打开"JS 渲染兜底")、robots 禁止、或超出 maxPages。
 
-实测结论:DDG 和 Danbooru 换成真浏览器内核(有头模式 + 反自动化参数)**依然过不去**——
-DDG 仍返回 `202 challenge`,Danbooru 仍是 Cloudflare 人机校验页。
-这是**出口 IP 信誉 + 行为判定**问题,不是"缺内核"。换一个住宅 IP 的节点才是解法。
+**任务一直"待抓"?** 检查域名是否在允许列表、robots 是否禁止、以及是否达到 maxPages。
 
-## Flickr 接入
+**重启后任务没继续?** 服务启动会自动恢复 RUNNING/QUEUED 任务,PAUSED 任务保持暂停;崩溃遗留的 running URL 会退回 pending。
 
-设置里填 **Flickr API Key**(免费申请)即可启用。Flickr 的价值是**逐张授权字段**:
-
-| license | 含义 | 归到 |
-| --- | --- | --- |
-| 0 | All Rights Reserved | restricted |
-| 1–3 | CC BY-NC / NC-SA / NC-ND | restricted |
-| 4–6 | CC BY / BY-SA / BY-ND | cc |
-| 7–8 | No known copyright / 美国政府 | pd |
-| 9–10 | CC0 / Public Domain Mark | pd |
-
-所以它在**安全模式下也能用**,而且能给每张图打准确的授权档位。
-没填 Key 时该来源直接跳过并提示"未配置 Flickr Key"。
-
-## 已知问题的实际结论
-
-| 问题 | 状态 | 结论 |
-| --- | --- | --- |
-| 博物馆接口偶发超时/JSON 截断 | ✅ 已修 | 统一加了 3 次退避重试,cleveland 7.5s → 2.5s 稳定 |
-| Pixiv/Danbooru 站点定向返回垃圾 | ✅ 已修 | 加域名校验,宁可为 0 也不混脏数据;默认关闭 |
-| DDG 202 | ❌ 无法用代码修 | 换浏览器内核也无效,是 IP 信誉问题 |
-| Danbooru Cloudflare | ❌ 同上 | 同一出口 IP 被判为自动化 |
-| 公共 SearXNG 实例 | ❌ 不可用 | 6 个实例全部关 JSON / 429 / 人机校验 |
-| 本地装 SearXNG | ⚠️ 未完成 | pip 走代理拉包超时,用 Docker 或 git clone 更稳 |
+**代理怎么用?** 旧版设置里填好代理地址;新建任务时"网络通道"选"走代理",该任务才走代理,失败会自动回退直连。

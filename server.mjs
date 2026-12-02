@@ -9,6 +9,12 @@ import { ENGINES, searchOne } from './engines.mjs'
 import { proxyFetch } from './proxy.mjs'
 import { parseGroups, buildQuery, applyMatch } from './query.mjs'
 import { TIER, isFree } from './license.mjs'
+import { openDb } from './storage/db.mjs'
+import { EventService } from './services/event-service.mjs'
+import { TaskService } from './services/task-service.mjs'
+import { DownloadService } from './services/download-service.mjs'
+import { createApiRouter } from './services/api-routes.mjs'
+import { Fetcher, DomainGate } from './core/fetcher.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = path.join(ROOT, 'public')
@@ -37,6 +43,61 @@ function loadSettings() {
 }
 function saveSettings(s) { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2), 'utf8') }
 let settings = loadSettings()
+
+/* ---------- 2.0 服务栈:数据库 / 任务 / 事件 / 下载 ---------- */
+const DB_FILE = process.env.IH_DB || path.join(ROOT, 'data', 'imagehunter.db')
+const db = openDb(DB_FILE)
+const events = new EventService()
+// IH_ALLOW_PRIVATE 仅供本地自动化测试(端到端测试需要抓 127.0.0.1 的夹具站点)
+const crawlFetcher = new Fetcher({ gate: new DomainGate({ concurrency: 4, minIntervalMs: 500 }), allowPrivate: process.env.IH_ALLOW_PRIVATE === '1' })
+const taskService = new TaskService({
+  db, events, fetcher: crawlFetcher,
+  proxyProvider: function () { return { useProxy: !!settings.useProxy, proxy: settings.proxy } },
+})
+const downloadService = new DownloadService({
+  assets: taskService.assets,
+  fetcher: crawlFetcher,
+  events,
+  root: function () { return path.join(downloadRoot(), 'crawl') },
+})
+taskService.onDownload = function (payload) {
+  if (!payload || !payload.task || !payload.task.config || !payload.task.config.autoDownload) return
+  const c = payload.task.config
+  downloadService.queueDownload(payload.id, {
+    taskId: payload.task.id,
+    filters: { minWidth: c.minWidth, minHeight: c.minHeight, maxFileSize: c.maxFileSize, minFileSize: c.minFileSize, formats: c.formats, noAnimated: c.noAnimated },
+  })
+}
+const api = createApiRouter({
+  db,
+  dbPath: DB_FILE,
+  events,
+  tasks: taskService,
+  thumb: async function (imageUrl, page) { return await fetchImage(imageUrl, page) },
+  readLocal: function (p) {
+    const root = downloadRoot()
+    const target = path.resolve(String(p || ''))
+    if (target !== root && target.indexOf(root + path.sep) !== 0) throw new Error('只能读取下载目录内的文件')
+    return fs.readFileSync(target)
+  },
+  downloadBatch: async function (body) {
+    if (Array.isArray(body && body.ids) && body.ids.length) return await downloadService.downloadIds(body.ids, { taskId: body.taskId })
+    if (body && body.taskId) return await downloadService.downloadTask(body.taskId, { limit: body.limit })
+    throw Object.assign(new Error('缺少 ids 或 taskId'), { statusCode: 400 })
+  },
+  systemConfig: function () {
+    return {
+      settings: settings,
+      crawler: {
+        maxDepth: 3, maxPages: 300, maxImages: 3000, concurrency: 4, perDomainConcurrency: 2,
+        minIntervalMs: 800, maxRetries: 2, pageTimeoutMs: 20000, respectRobots: true, autoDownload: false,
+        useSitemap: true, useBrowserFallback: false, useProxy: false, proxy: settings.useProxy ? settings.proxy : '',
+        downloadDir: downloadRoot(), dbFile: DB_FILE,
+      },
+      engines: Object.values(ENGINES).map(function (e) { return { id: e.id, name: e.name, group: e.group } }),
+    }
+  },
+})
 
 /* ---------- 基础工具 ---------- */
 function json(res, code, obj) {
@@ -402,7 +463,11 @@ const server = http.createServer(async function (req, res) {
       return json(res, 200, { ok: true })
     }
 
-    if (u.pathname.startsWith('/api/')) return json(res, 404, { error: 'not found' })
+    if (u.pathname.startsWith('/api/')) {
+      const handled = await api(req, res, u)
+      if (handled) return
+      return json(res, 404, { error: 'not found' })
+    }
     return serveStatic(res, u.pathname)
   } catch (err) {
     return json(res, 500, { error: String(err && err.message || err) })
@@ -411,7 +476,21 @@ const server = http.createServer(async function (req, res) {
 
 const port = Number(process.env.PORT || 8787)
 server.listen(port, '127.0.0.1', function () {
-  console.log('ImageHunter at http://127.0.0.1:' + port)
+  console.log('ImageHunter 2.0 at http://127.0.0.1:' + port)
+  console.log('数据库: ' + DB_FILE)
   console.log('下载目录: ' + downloadRoot())
   console.log('引擎: ' + Object.keys(ENGINES).join(',') + ' | 代理: ' + (settings.useProxy ? settings.proxy : '关闭'))
+  taskService.startScheduler(30000)
+  taskService.recoverOnBoot().then(function (r) {
+    if (r.resumed.length || r.paused.length) console.log('恢复任务:', JSON.stringify(r))
+  }).catch(function (e) { console.error('恢复任务失败:', e.message) })
 })
+
+async function shutdown() {
+  try { taskService.stopAll(); await taskService.close(1500) } catch (e) { /* ignore */ }
+  try { events.closeAll() } catch (e) { /* ignore */ }
+  try { db.close() } catch (e) { /* ignore */ }
+  process.exit(0)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

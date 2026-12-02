@@ -6,8 +6,11 @@ searxng/
 
 # 运行时产物
 downloads/
+data/
 settings.json
 *.log
+_sse.log
+_srv.log
 
 # 系统
 .DS_Store

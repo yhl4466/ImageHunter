@@ -26,14 +26,7 @@ export function proxyFetch(rawUrl, opts) {
     creq.on('connect', function (res, socket) {
       if (res.statusCode !== 200) { socket.destroy(); reject(new Error('proxy CONNECT ' + res.statusCode)); return }
       let conn = socket
-      if (isHttps) {
-        conn = tls.connect({ socket: socket, servername: host, ALPNProtocols: ['http/1.1'] }, function () { send() })
-        conn.on('error', reject)
-        setTimeout(function () { send(true) }, 1200)
-      } else {
-        send()
-      }
-
+      // 注意:sent 与 send 必须先声明再使用 —— 直连 HTTP 时 send() 会在 connect 回调里同步调用
       let sent = false
       function send(force) {
         if (sent) return
@@ -54,6 +47,14 @@ export function proxyFetch(rawUrl, opts) {
         head += '\r\n'
         try { conn.write(head) } catch (e) { reject(e); return }
         if (opts.body) conn.write(opts.body)
+      }
+
+      if (isHttps) {
+        conn = tls.connect({ socket: socket, servername: host, ALPNProtocols: ['http/1.1'] }, function () { send() })
+        conn.on('error', reject)
+        setTimeout(function () { send(true) }, 1200)
+      } else {
+        send()
       }
 
       const chunks = []

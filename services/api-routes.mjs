@@ -1,0 +1,226 @@
+import { EventService } from './event-service.mjs'
+
+/** 统一响应:成功 {ok:true,data},失败 {ok:false,error:{code,message}} */
+export function sendJson(res, code, obj) {
+  const body = Buffer.from(JSON.stringify(obj), 'utf8')
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' })
+  res.end(body)
+}
+export function sendOk(res, data, code) { sendJson(res, code || 200, { ok: true, data }) }
+export function sendErr(res, code, errorCode, message) {
+  sendJson(res, code, { ok: false, error: { code: errorCode, message } })
+}
+
+export function readJsonBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (c) => {
+      size += c.length
+      if (size > (limit || 1024 * 1024)) { reject(Object.assign(new Error('请求体过大'), { statusCode: 413 })); req.destroy(); return }
+      chunks.push(c)
+    })
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8')
+      if (!text) return resolve({})
+      try { resolve(JSON.parse(text)) } catch { reject(Object.assign(new Error('JSON 解析失败'), { statusCode: 400 })) }
+    })
+    req.on('error', reject)
+  })
+}
+
+function intParam(u, name, def) {
+  const v = Number(u.searchParams.get(name))
+  return Number.isFinite(v) && v >= 0 ? v : def
+}
+
+/**
+ * 新 API 路由。返回 true 表示已处理。
+ * 旧接口(/api/search /api/thumb /api/download /api/reveal /api/config)仍由 server.mjs 自己处理。
+ */
+export function createApiRouter(ctx) {
+  const routes = []
+  const add = (method, pattern, handler) => routes.push({ method, pattern, handler })
+
+  add('POST', /^\/api\/tasks$/, async (req, res, m) => {
+    const body = await readJsonBody(req)
+    const task = ctx.tasks.createTask({
+      name: body.name, mode: body.mode, config: body.config, autoStart: !!body.autoStart,
+    })
+    return sendOk(res, task, 201)
+  })
+
+  add('GET', /^\/api\/tasks$/, async (req, res, m, u) => {
+    const items = ctx.tasks.listTasks({ status: u.searchParams.get('status') || undefined, limit: intParam(u, 'limit', 50), offset: intParam(u, 'offset', 0) })
+    return sendOk(res, { items, total: items.length })
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)$/, async (req, res, m) => {
+    const task = ctx.tasks.getTask(m[1])
+    if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    return sendOk(res, Object.assign({}, task, { stats: ctx.tasks.stats(m[1]) }))
+  })
+
+  for (const action of ['start', 'pause', 'resume', 'cancel', 'retry']) {
+    add('POST', new RegExp('^/api/tasks/([\\w-]+)/' + action + '$'), async (req, res, m) => {
+      const fn = ctx.tasks[action]
+      if (!fn) return sendErr(res, 400, 'BAD_ACTION', '不支持的操作')
+      const out = await fn.call(ctx.tasks, m[1])
+      return sendOk(res, out)
+    })
+  }
+
+  add('DELETE', /^\/api\/tasks\/([\w-]+)$/, async (req, res, m) => {
+    if (!ctx.tasks.getTask(m[1])) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    return sendOk(res, ctx.tasks.remove(m[1]))
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)\/stats$/, async (req, res, m) => {
+    const s = ctx.tasks.stats(m[1])
+    if (!s) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    return sendOk(res, s)
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)\/queue$/, async (req, res, m, u) => {
+    const items = ctx.tasks.queue(m[1], { status: u.searchParams.get('status') || undefined, limit: intParam(u, 'limit', 100), offset: intParam(u, 'offset', 0) })
+    return sendOk(res, { items })
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)\/pages$/, async (req, res, m, u) => {
+    const items = ctx.tasks.queue(m[1], { status: 'done', limit: intParam(u, 'limit', 200), offset: intParam(u, 'offset', 0) })
+    return sendOk(res, { items })
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)\/logs$/, async (req, res, m, u) => {
+    const data = ctx.tasks.logs.list({
+      taskId: m[1], level: u.searchParams.get('level') || undefined,
+      q: u.searchParams.get('q') || undefined,
+      limit: intParam(u, 'limit', 200), offset: intParam(u, 'offset', 0),
+    })
+    return sendOk(res, data)
+  })
+
+  /** 探索树:按 parent_url 组装 */
+  add('GET', /^\/api\/tasks\/([\w-]+)\/tree$/, async (req, res, m) => {
+    const rows = ctx.tasks.urls.loadByTask(m[1])
+    const byUrl = new Map(rows.map((r) => [r.url, { url: r.url, depth: r.depth, status: r.status, children: [] }]))
+    const roots = []
+    for (const r of rows) {
+      const node = byUrl.get(r.url)
+      const parent = r.parentUrl ? byUrl.get(r.parentUrl) : null
+      if (parent && parent !== node) parent.children.push(node)
+      else roots.push(node)
+    }
+    return sendOk(res, { roots, total: rows.length })
+  })
+
+  add('GET', /^\/api\/assets$/, async (req, res, m, u) => {
+    const data = ctx.tasks.assets.list({
+      taskId: u.searchParams.get('taskId') || undefined,
+      q: u.searchParams.get('q') || undefined,
+      minWidth: Number(u.searchParams.get('minWidth')) || undefined,
+      minHeight: Number(u.searchParams.get('minHeight')) || undefined,
+      format: u.searchParams.get('format') || undefined,
+      domain: u.searchParams.get('domain') || undefined,
+      downloaded: u.searchParams.get('downloaded') === null ? undefined : u.searchParams.get('downloaded') === 'true',
+      sort: u.searchParams.get('sort') || undefined,
+      limit: intParam(u, 'limit', 60), offset: intParam(u, 'offset', 0),
+    })
+    return sendOk(res, data)
+  })
+
+  add('GET', /^\/api\/assets\/([\w-]+)$/, async (req, res, m) => {
+    const a = ctx.tasks.assets.get(m[1])
+    if (!a) return sendErr(res, 404, 'ASSET_NOT_FOUND', '资源不存在')
+    return sendOk(res, a)
+  })
+
+  add('DELETE', /^\/api\/assets\/([\w-]+)$/, async (req, res, m) => {
+    const changed = ctx.tasks.assets.delete(m[1])
+    if (!changed) return sendErr(res, 404, 'ASSET_NOT_FOUND', '资源不存在')
+    return sendOk(res, { deleted: true })
+  })
+
+  add('GET', /^\/api\/assets\/([\w-]+)\/thumb$/, async (req, res, m) => {
+    const a = ctx.tasks.assets.get(m[1])
+    if (!a) return sendErr(res, 404, 'ASSET_NOT_FOUND', '资源不存在')
+    try {
+      const hit = await ctx.thumb(a.imageUrl, a.sourcePage)
+      res.writeHead(200, { 'content-type': hit.type, 'content-length': hit.buf.length, 'cache-control': 'public, max-age=3600' })
+      res.end(hit.buf)
+    } catch (err) {
+      sendErr(res, 502, 'THUMB_FAILED', String(err.message || err))
+    }
+  })
+
+  add('GET', /^\/api\/assets\/([\w-]+)\/file$/, async (req, res, m) => {
+    const a = ctx.tasks.assets.get(m[1])
+    if (!a) return sendErr(res, 404, 'ASSET_NOT_FOUND', '资源不存在')
+    if (!a.localPath) return sendErr(res, 404, 'FILE_NOT_DOWNLOADED', '该资源尚未下载')
+    try {
+      const buf = ctx.readLocal(a.localPath)
+      res.writeHead(200, { 'content-type': a.mimeType || 'application/octet-stream', 'content-length': buf.length, 'cache-control': 'private, max-age=60' })
+      res.end(buf)
+    } catch (err) {
+      sendErr(res, 404, 'FILE_MISSING', String(err.message || err))
+    }
+  })
+
+  add('POST', /^\/api\/assets\/batch-download$/, async (req, res) => {
+    const body = await readJsonBody(req)
+    const out = await ctx.downloadBatch({ ids: body.ids, taskId: body.taskId, limit: body.limit })
+    return sendOk(res, out)
+  })
+
+  add('GET', /^\/api\/events$/, async (req, res, m, u) => {
+    ctx.events.subscribe(req, res, { taskId: u.searchParams.get('taskId') || null })
+    return true
+  })
+
+  add('GET', /^\/api\/system\/health$/, async (req, res) => {
+    const mem = process.memoryUsage()
+    return sendOk(res, {
+      status: 'ok',
+      uptimeSec: Math.round(process.uptime()),
+      node: process.version,
+      db: ctx.dbPath || 'memory',
+      memoryMB: Math.round(mem.rss / 1048576),
+      sseClients: ctx.events.clientCount(),
+      runningTasks: ctx.tasks.runners.size,
+    })
+  })
+
+  add('GET', /^\/api\/system\/stats$/, async (req, res) => {
+    const assets = ctx.tasks.assets.stats()
+    const urls = ctx.db.prepare('SELECT status, COUNT(*) AS n FROM urls GROUP BY status').all()
+    const tasks = ctx.db.prepare('SELECT status, COUNT(*) AS n FROM tasks GROUP BY status').all()
+    return sendOk(res, {
+      assets,
+      tasks: Object.fromEntries(tasks.map((r) => [r.status, Number(r.n)])),
+      urls: Object.fromEntries(urls.map((r) => [r.status, Number(r.n)])),
+      sources: ctx.tasks.sources.list(20),
+      runningTasks: ctx.tasks.runners.size,
+      sseClients: ctx.events.clientCount(),
+    })
+  })
+
+  add('GET', /^\/api\/system\/config$/, async (req, res) => {
+    return sendOk(res, ctx.systemConfig())
+  })
+
+  return async function handle(req, res, u) {
+    for (const r of routes) {
+      if (r.method !== req.method) continue
+      const m = r.pattern.exec(u.pathname)
+      if (!m) continue
+      try {
+        const handled = await r.handler(req, res, m, u)
+        return handled === undefined ? true : handled
+      } catch (err) {
+        const code = err && err.statusCode ? err.statusCode : 500
+        return sendErr(res, code, (err && err.code) || 'INTERNAL', String(err && err.message || err))
+      }
+    }
+    return false
+  }
+}
