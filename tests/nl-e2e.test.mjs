@@ -97,6 +97,41 @@ test('自然语言 → 来源发现 → 自动建任务 → 递归抓取 → 规
   assert.ok(parsed.queries.length >= 1)
 })
 
+test('候选图片再多也不提前结束,直到拿到目标有效图片', async (t) => {
+  const many = []
+  for (let i = 0; i < 12; i++) many.push('<img src="/m' + i + '.jpg" alt="mountain landscape">')
+  const site = http.createServer((req, res) => {
+    const send = (b) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(b) }
+    if (req.url === '/') return send('<h1>travel photos</h1>' + many.join('') + '<a href="/cats.html">cats</a>')
+    if (req.url === '/cats.html') return send('<title>cat photos</title><h1>cat gallery</h1><p>' + 'cute cat photos collection. '.repeat(10) + '</p><img src="/cat1.jpg" alt="cute cat"><img src="/cat2.jpg" alt="sleeping cat">')
+    res.writeHead(404); res.end('no')
+  })
+  await new Promise((r) => site.listen(0, '127.0.0.1', r))
+  const port = site.address().port
+  const db = openDb(':memory:')
+  const tasks = new TaskService({ db, events: new EventService(), fetcher: new Fetcher({ allowPrivate: true, retries: 0 }) })
+  const downloads = []
+  tasks.onDownload = (p) => downloads.push(p.asset.imageUrl)
+  const finder = async (intent, queries) => ({
+    queries: queries.map((q) => q.q), engines: ['fake'], results: 2,
+    sources: [{ domain: '127.0.0.1', score: 5, seeds: ['http://127.0.0.1:' + port + '/'], reason: {} }],
+    seeds: [{ url: 'http://127.0.0.1:' + port + '/', domain: '127.0.0.1', score: 5 }], errors: [],
+  })
+  const nl = new NLTaskService({ db, tasks, events: new EventService(), discoveries: new DiscoveryStore(db), finder, enginesProvider: () => ['fake'], ctxProvider: () => ({}) })
+  t.after(async () => { await tasks.close(1500); site.close(); db.close() })
+
+  const out = await nl.create({ prompt: '找 2 张猫的图片', autoStart: true, useAI: false, overrides: { useBrowserFallback: false } })
+  assert.equal(out.task.config.downloadLimit, 2)
+  assert.ok(out.task.config.maxCandidates >= 20, '候选上限应远大于目标: ' + out.task.config.maxCandidates)
+  await waitFor(() => ['COMPLETED', 'FAILED'].includes(nl.tasks.getTask(out.task.id).status), 20000, 'finish3')
+  const final = nl.tasks.getTask(out.task.id)
+  assert.equal(final.status, 'COMPLETED')
+  assert.ok(final.stats.pagesFetched >= 2, '应继续抓到第二页,实际 ' + final.stats.pagesFetched)
+  assert.equal(downloads.length, 2, '应拿到 2 张目标图,实际 ' + downloads.length)
+  assert.notEqual(final.stats.stopReason, 'max-candidates', '不应因候选数量提前结束')
+})
+
+
 test('下载数量受用户要求约束', async (t) => {
   const site = await fixture()
   const db = openDb(':memory:')

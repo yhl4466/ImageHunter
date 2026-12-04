@@ -52,6 +52,7 @@ export function normalizeConfig(raw, mode) {
   c.maxDepth = clamp(c.maxDepth, 0, 10, 3)
   c.maxPages = clamp(c.maxPages, 1, 5000, 300)
   c.maxImages = clamp(c.maxImages, 1, 100000, 3000)
+  c.maxCandidates = clamp(c.maxCandidates || c.maxImages * 2, 10, 200000, 6000)
   c.concurrency = clamp(c.concurrency, 1, 16, 4)
   c.perDomainConcurrency = clamp(c.perDomainConcurrency, 1, 8, 2)
   c.minIntervalMs = clamp(c.minIntervalMs, 0, 30000, 800)

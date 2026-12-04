@@ -28,7 +28,9 @@ export function buildCrawlConfig(intent, discovery, overrides) {
   const domainScores = {}
   for (const s of discovery.sources || []) domainScores[s.domain] = normalizeDomainScore(s.score)
 
-  const maxImages = clamp(o.maxImages || intent.maxImages * 4, 20, 2000, 160)
+  const target = clamp(intent.maxImages, 1, 500, 40)
+  // 候选上限是安全阀,不是停止条件;有效结果数由 downloadLimit 控制
+  const maxCandidates = clamp(o.maxCandidates || target * 10, 40, 5000, 400)
   // 图流社区站:只抓种子页,不递归(否则一个用户主页会灌进几百张无关图)
   const STREAM = /(^|\.)(flickr\.com|pinterest\.[a-z.]+|500px\.com|behance\.net|deviantart\.com|tumblr\.com|weheartit\.com)$/i
   const noRecurseDomains = Array.from(new Set(domains.filter((d) => STREAM.test(d))))
@@ -37,8 +39,9 @@ export function buildCrawlConfig(intent, discovery, overrides) {
     allowedDomains: Array.isArray(o.allowedDomains) && o.allowedDomains.length ? o.allowedDomains : domains,
     allowSubdomains: true,
     maxDepth: clamp(o.maxDepth, 0, 5, 2),
-    maxPages: clamp(o.maxPages, 5, 500, Math.min(400, 30 + maxImages * 2)),
-    maxImages,
+    maxPages: clamp(o.maxPages, 5, 500, Math.min(200, 20 + target * 6)),
+    maxImages: maxCandidates,
+    maxCandidates,
     concurrency: clamp(o.concurrency, 1, 8, 4),
     perDomainConcurrency: 2,
     minIntervalMs: clamp(o.minIntervalMs, 0, 10000, 600),
@@ -51,7 +54,7 @@ export function buildCrawlConfig(intent, discovery, overrides) {
     useBrowserFallback: o.useBrowserFallback !== false,
     maxBrowserRenders: clamp(o.maxBrowserRenders, 0, 200, 20),
     browserWaitMs: clamp(o.browserWaitMs, 500, 20000, 2500),
-    domainFailureLimit: clamp(o.domainFailureLimit, 1, 10, 2),
+    domainFailureLimit: clamp(o.domainFailureLimit, 1, 10, 3),
     noRecurseDomains,
     keepFiltered: !!o.keepFiltered,
     pageRelevanceThreshold: clamp(o.pageRelevanceThreshold == null ? 0.12 : o.pageRelevanceThreshold, 0, 1, 0.12),
@@ -61,7 +64,7 @@ export function buildCrawlConfig(intent, discovery, overrides) {
     noAnimated: !!o.noAnimated,
     domainScores,
     // 用户说"要 N 张",下载队列就不要无限膨胀;超出部分只入库不下载
-    downloadLimit: clamp(intent.maxImages, 1, 500, 40),
+    downloadLimit: target,
     relevanceThreshold: clamp(o.relevanceThreshold != null ? o.relevanceThreshold : intent.relevanceThreshold, 0, 1, 0.35),
     intent: intent,
   }

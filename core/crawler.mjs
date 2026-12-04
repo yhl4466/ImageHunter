@@ -15,6 +15,8 @@ export const DEFAULT_CRAWL_CONFIG = {
   maxDepth: 3,
   maxPages: 300,
   maxImages: 3000,
+  // 候选图片上限(安全阀)。任务是否结束看有效结果数,不看候选数
+  maxCandidates: 3000,
   concurrency: 4,
   perDomainConcurrency: 2,
   minIntervalMs: 800,
@@ -159,7 +161,7 @@ export class Crawler {
     const c = this.config
     return {
       seedUrls: c.seedUrls, allowedDomains: c.allowedDomains, maxDepth: c.maxDepth,
-      maxPages: c.maxPages, maxImages: c.maxImages, concurrency: c.concurrency,
+      maxPages: c.maxPages, maxImages: c.maxImages, maxCandidates: c.maxCandidates, concurrency: c.concurrency,
       perDomainConcurrency: c.perDomainConcurrency, minIntervalMs: c.minIntervalMs,
     }
   }
@@ -171,7 +173,7 @@ export class Crawler {
       if (this.state === 'paused') { await this._waitResume(); continue }
       if (this._stopRequested) break
       if (this.stats.pagesFetched >= this.config.maxPages) { this.stopReason = 'max-pages'; break }
-      if (this.stats.imagesDiscovered >= this.config.maxImages) { this.stopReason = 'max-images'; break }
+      if (this.stats.imagesDiscovered >= (this.config.maxCandidates || this.config.maxImages || 3000)) { this.stopReason = 'max-candidates'; break }
     if (this.stopReason === 'stalled') break
 
       const slots = this.config.concurrency - this.inflight.size
@@ -418,7 +420,7 @@ export class Crawler {
 
   /** 同一域名连续失败后停止继续探索该域名,把预算让给其他来源 */
   async _noteDomainFailure(domain, reason) {
-    const limit = this.config.domainFailureLimit || 2
+    const limit = this.config.domainFailureLimit || 3
     const n = (this.domainFailures.get(domain) || 0) + 1
     this.domainFailures.set(domain, n)
     if (n < limit) return
