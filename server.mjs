@@ -80,8 +80,11 @@ taskService.onDownload = function (payload) {
     filters: { minWidth: c.minWidth, minHeight: c.minHeight, maxFileSize: c.maxFileSize, minFileSize: c.minFileSize, formats: c.formats, noAnimated: c.noAnimated },
   })
 }
+const PKG = (function () { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) } catch { return { version: 'dev' } } })()
+const VERSION = PKG.version || 'dev'
 const api = createApiRouter({
   db,
+  version: VERSION,
   dbPath: DB_FILE,
   events,
   tasks: taskService,
@@ -489,8 +492,18 @@ const server = http.createServer(async function (req, res) {
 })
 
 const port = Number(process.env.PORT || 8787)
+server.on('error', function (err) {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error('端口 ' + port + ' 已被占用:很可能旧进程还在跑。')
+    console.error('Windows 查看占用: netstat -ano | findstr :' + port)
+    console.error('结束进程: taskkill /PID <PID> /F  (或关掉旧的命令行窗口)')
+    process.exit(1)
+  }
+  throw err
+})
+
 server.listen(port, '127.0.0.1', function () {
-  console.log('ImageHunter 3.0 at http://127.0.0.1:' + port)
+  console.log('ImageHunter v' + VERSION + ' at http://127.0.0.1:' + port)
   console.log('数据库: ' + DB_FILE)
   console.log('下载目录: ' + downloadRoot())
   console.log('引擎: ' + Object.keys(ENGINES).join(',') + ' | 代理: ' + (settings.useProxy ? settings.proxy : '关闭'))

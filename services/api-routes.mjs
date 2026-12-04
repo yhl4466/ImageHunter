@@ -192,6 +192,7 @@ export function createApiRouter(ctx) {
     const mem = process.memoryUsage()
     return sendOk(res, {
       status: 'ok',
+      version: ctx.version || 'unknown',
       uptimeSec: Math.round(process.uptime()),
       node: process.version,
       db: ctx.dbPath || 'memory',
