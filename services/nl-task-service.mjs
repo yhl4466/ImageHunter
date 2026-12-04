@@ -45,6 +45,7 @@ export function buildCrawlConfig(intent, discovery, overrides) {
     autoDownload: o.autoDownload !== false,
     useSitemap: false,
     useProxy: !!o.useProxy,
+    domainFailureLimit: clamp(o.domainFailureLimit, 1, 10, 2),
     minWidth: clamp(o.minWidth != null ? o.minWidth : intent.minWidth, 0, 8000, 0),
     minHeight: clamp(o.minHeight != null ? o.minHeight : intent.minHeight, 0, 8000, 0),
     formats: Array.isArray(o.formats) ? o.formats : (intent.formats || []),

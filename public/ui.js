@@ -211,6 +211,7 @@
       '<textarea id="nl-prompt" placeholder="例如:找 20 张伊蕾娜的 4K 插画,只要 PNG,不要黑白的"></textarea>' +
       '<div class="chips">' + NL_EXAMPLES.map(function (e) { return '<span class="chip" data-ex="' + esc(e) + '">' + esc(e) + '</span>' }).join('') + '</div>' +
       '<div class="row" style="margin-top:14px"><button class="primary" id="nl-parse">解析需求</button>' +
+      '<label class="reason" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nl-proxy" style="width:auto"> 走代理抓取</label>' +
       '<span class="mono" id="nl-ai">' + aiLine + '</span></div></div>' +
       '<div id="nl-result"></div>'
 
@@ -273,6 +274,7 @@
       btn.disabled = true
       btn.textContent = '正在发现来源…'
       var overrides = {
+        useProxy: !!($('#nl-proxy') && $('#nl-proxy').checked),
         intent: {
           subject: $('#nl-subject').value.trim(),
           keywords: splitList($('#nl-keywords').value),

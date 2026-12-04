@@ -57,6 +57,7 @@ export class Crawler {
     this.onPage = o.onPage || (() => {})
     this.state = 'idle' // idle | running | paused | stopping | done | cancelled
     this.stopReason = null
+    this.domainFailures = new Map()
     this.stats = emptyStats()
     this.seenImages = new Set()
     this.inflight = new Set()
@@ -147,6 +148,7 @@ export class Crawler {
       if (this.state === 'paused') { await this._waitResume(); continue }
       if (this.stats.pagesFetched >= this.config.maxPages) { this.stopReason = 'max-pages'; break }
       if (this.stats.imagesDiscovered >= this.config.maxImages) { this.stopReason = 'max-images'; break }
+    if (this.stopReason === 'stalled') break
 
       const slots = this.config.concurrency - this.inflight.size
       if (slots <= 0) { await this._waitAny(); continue }
@@ -158,7 +160,8 @@ export class Crawler {
           if (pending === 0) { this.stopReason = this.stopReason || 'drained'; break }
           // 还有待抓 URL,但都卡在退避/域名间隔上:等最短的间隔,并设卡死保护
           this._idleRounds = (this._idleRounds || 0) + 1
-          if (this._idleRounds > 200) { this.stopReason = 'stalled'; break }
+          // 只有在长时间既没有新请求、也没有可重试项时才判定卡死
+          if (this._idleRounds > 1200) { this.stopReason = 'stalled'; break }
           await new Promise((r) => setTimeout(r, this._nextWakeDelay()))
           continue
         }
@@ -268,7 +271,7 @@ export class Crawler {
         res = await this.fetcher.fetch(row.url, {
           timeoutMs: this.config.pageTimeoutMs,
           maxBytes: this.config.maxResponseBytes,
-          retries: 1,
+          retries: this.config.maxRetries == null ? 2 : this.config.maxRetries,
           proxy: this.config.proxy || null,
           viaProxy: !!(this.config.proxy && this.config.useProxy),
         })
@@ -277,7 +280,7 @@ export class Crawler {
         if (this.config.useProxy) {
           try {
             res = await this.fetcher.fetch(row.url, {
-              timeoutMs: this.config.pageTimeoutMs, maxBytes: this.config.maxResponseBytes, retries: 1, viaProxy: false, proxy: null,
+              timeoutMs: this.config.pageTimeoutMs, maxBytes: this.config.maxResponseBytes, retries: this.config.maxRetries, viaProxy: false, proxy: null,
             })
             this.emit('crawl:proxy-fallback', { url: row.url, error: String(err.message || err).slice(0, 160) })
           } catch (err2) { res = null; err = err2 }
@@ -286,15 +289,18 @@ export class Crawler {
           this.stats.pagesFailed += 1
           await this.frontier.fail(row.id, err.message || err)
           this.emit('crawl:page-failed', { url: row.url, error: String(err.message || err), depth: row.depth })
+          await this._noteDomainFailure(domain, err.message || err)
           return
         }
       }
 
       this.stats.bytes += res.bytes || 0
+      this.domainFailures.set(domain, 0)
       if (!res.ok) {
         this.stats.pagesFailed += 1
         await this.frontier.fail(row.id, 'HTTP ' + res.status)
         this.emit('crawl:page-failed', { url: row.url, status: res.status, depth: row.depth })
+        await this._noteDomainFailure(domain, 'HTTP ' + res.status)
         return
       }
 
@@ -355,6 +361,21 @@ export class Crawler {
       this.activeByDomain.set(domain, Math.max(0, (this.activeByDomain.get(domain) || 1) - 1))
       this._wake()
     }
+  }
+
+  /** 同一域名连续失败后停止继续探索该域名,把预算让给其他来源 */
+  async _noteDomainFailure(domain, reason) {
+    const limit = this.config.domainFailureLimit || 2
+    const n = (this.domainFailures.get(domain) || 0) + 1
+    this.domainFailures.set(domain, n)
+    if (n < limit) return
+    let dropped = 0
+    for (const row of this.frontier.rows.values()) {
+      if (row.domain !== domain || row.status !== 'pending') continue
+      await this.frontier.filter(row.id, '域名连续失败 ' + n + ' 次,停止探索: ' + String(reason || '').slice(0, 60))
+      dropped += 1
+    }
+    if (dropped) this.emit('crawl:domain-dropped', { domain, failures: n, dropped, reason: String(reason || '') })
   }
 
   _allowedByPatterns(url) {
