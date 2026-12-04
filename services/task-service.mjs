@@ -198,28 +198,41 @@ export class TaskService {
           } catch { scored = null }
         }
 
-        // 不相关的图片默认不落库:没有保留价值,只会污染资源库
-        if (scored && !scored.pass && !keepFiltered) {
+        if (scored) {
+          row.relevance = scored.relevance
+          row.quality = scored.quality
+          row.sourceScore = scored.sourceScore
+          row.confidence = scored.confidence
+          row.reviewFlag = scored.reviewFlag || null
+          row.scoreBreakdown = { dimensions: scored.dimensions, evidence: scored.evidence, missing: scored.missing, threshold: scored.threshold, method: scored.method }
+          row.intentMatch = { matched: scored.matched, excluded: scored.excluded, reasons: scored.reasons, threshold: scored.threshold }
+          row.filteredReason = scored.pass ? null : scored.filteredReason
+        }
+
+        const isReview = !!(scored && scored.reviewFlag === 'low-confidence')
+        // 明确不相关:默认不落库;低置信(缺文本证据)保留待复核,但不下载
+        if (scored && !scored.pass && !isReview && !keepFiltered) {
           this._emit('image:filtered', { taskId: task.id, url: asset.imageUrl, reason: scored.filteredReason, relevance: scored.relevance, dropped: true })
           this._log({ taskId: task.id, url: asset.sourcePage, level: 'info', eventType: 'image:filtered', message: '丢弃不相关图片: ' + (scored.filteredReason || '') })
           return
         }
 
         let id = null
-        try {
-          if (scored) {
-            row.relevance = scored.relevance
-            row.quality = scored.quality
-            row.sourceScore = scored.sourceScore
-            row.intentMatch = { matched: scored.matched, excluded: scored.excluded, reasons: scored.reasons, threshold: scored.threshold }
-            row.filteredReason = scored.pass ? null : scored.filteredReason
-          }
-          id = this.assets.upsert(row)
-        } catch { /* 单条入库失败不阻塞 */ }
+        try { id = this.assets.upsert(row) } catch { /* 单条入库失败不阻塞 */ }
+        if (!id) return
 
-        if (this.onDownload && id && (!downloadLimit || queuedDownloads < downloadLimit)) {
+        if (isReview) {
+          this._emit('image:review', { taskId: task.id, assetId: id, url: asset.imageUrl, reason: scored.filteredReason })
+          return
+        }
+        if (scored && !scored.pass) return
+
+        if (this.onDownload && (!downloadLimit || queuedDownloads < downloadLimit)) {
           queuedDownloads += 1
           try { this.onDownload({ task, asset, id, score: scored }) } catch { /* ignore */ }
+          if (downloadLimit && queuedDownloads >= downloadLimit && crawler) {
+            crawler.requestStop('target-reached')
+          }
         }
       },
       onPage: (page) => {

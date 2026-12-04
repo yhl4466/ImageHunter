@@ -34,6 +34,9 @@ function rowToAsset(r) {
     sourceScore: r.source_score == null ? null : Number(r.source_score),
     intentMatch: r.intent_match ? (() => { try { return JSON.parse(r.intent_match) } catch { return null } })() : null,
     filteredReason: r.filtered_reason || null,
+    confidence: r.confidence == null ? null : Number(r.confidence),
+    scoreBreakdown: r.score_breakdown ? (() => { try { return JSON.parse(r.score_breakdown) } catch { return null } })() : null,
+    reviewFlag: r.review_flag || null,
     extra,
   }
 }
@@ -52,13 +55,15 @@ export class AssetStore {
     const id = asset.id || assetId(asset.taskId, asset.imageUrl)
     this.db.prepare(
       'INSERT INTO assets (id, task_id, image_url, source_page, source_domain, width, height, format, mime_type, file_size, ' +
-      'license_status, license_evidence, discovered_at, extra, relevance, quality, source_score, intent_match, filtered_reason) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'license_status, license_evidence, discovered_at, extra, relevance, quality, source_score, intent_match, filtered_reason, confidence, score_breakdown, review_flag) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET width = COALESCE(excluded.width, assets.width), height = COALESCE(excluded.height, assets.height), ' +
       'file_size = COALESCE(excluded.file_size, assets.file_size), mime_type = COALESCE(excluded.mime_type, assets.mime_type), ' +
       'relevance = COALESCE(excluded.relevance, assets.relevance), quality = COALESCE(excluded.quality, assets.quality), ' +
       'source_score = COALESCE(excluded.source_score, assets.source_score), intent_match = COALESCE(excluded.intent_match, assets.intent_match), ' +
-      'filtered_reason = COALESCE(excluded.filtered_reason, assets.filtered_reason)'
+      'filtered_reason = COALESCE(excluded.filtered_reason, assets.filtered_reason), ' +
+      'confidence = COALESCE(excluded.confidence, assets.confidence), score_breakdown = COALESCE(excluded.score_breakdown, assets.score_breakdown), ' +
+      'review_flag = COALESCE(excluded.review_flag, assets.review_flag)'
     ).run(
       id, asset.taskId || null, asset.imageUrl, asset.sourcePage || null, asset.sourceDomain || null,
       asset.width || null, asset.height || null, asset.format || null, asset.mimeType || null,
@@ -69,7 +74,10 @@ export class AssetStore {
       asset.quality == null ? null : Number(asset.quality),
       asset.sourceScore == null ? null : Number(asset.sourceScore),
       asset.intentMatch ? JSON.stringify(asset.intentMatch) : null,
-      asset.filteredReason || null
+      asset.filteredReason || null,
+      asset.confidence == null ? null : Number(asset.confidence),
+      asset.scoreBreakdown ? JSON.stringify(asset.scoreBreakdown) : null,
+      asset.reviewFlag || null
     )
     return id
   }
@@ -95,6 +103,7 @@ export class AssetStore {
     if (o.minRelevance) { where.push('COALESCE(relevance, 0) >= ?'); params.push(Number(o.minRelevance)) }
     if (o.passedOnly) where.push('filtered_reason IS NULL')
     if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
+    if (o.reviewFlag) { where.push('review_flag = ?'); params.push(String(o.reviewFlag)) }
     const sql = 'SELECT * FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
       ' ORDER BY ' + (SORTABLE[o.sort] || SORTABLE.newest) + ' LIMIT ? OFFSET ?'
     params.push(Math.min(500, Number(o.limit) || 60), Math.max(0, Number(o.offset) || 0))
@@ -113,6 +122,15 @@ export class AssetStore {
   setDownloaded(id, info) {
     this.db.prepare("UPDATE assets SET local_path = ?, sha256 = COALESCE(?, sha256), file_size = COALESCE(?, file_size), downloaded_at = ?, download_status = 'done' WHERE id = ?")
       .run(info.localPath || null, info.sha256 || null, info.fileSize || null, new Date().toISOString(), String(id))
+  }
+
+  /** 用户反馈:related / unrelated,只记录不自动改评分 */
+  setFeedback(id, relevant) {
+    const row = this.get(id)
+    if (!row) return null
+    const extra = Object.assign({}, row.extra || {}, { feedback: relevant ? 'related' : 'unrelated', feedbackAt: new Date().toISOString() })
+    this.db.prepare('UPDATE assets SET extra = ? WHERE id = ?').run(JSON.stringify(extra), String(id))
+    return this.get(id)
   }
 
   setFiltered(id, reason) {

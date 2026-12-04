@@ -37,6 +37,14 @@ export const DEFAULT_CRAWL_CONFIG = {
   noRecurseDomains: [],
 }
 
+function looksDynamic(html) {
+  const s = String(html || '')
+  const scripts = (s.match(/<script\b/gi) || []).length
+  const lazy = (s.match(/data-src|data-srcset|data-original|loading=|data-lazy/gi) || []).length
+  const emptyRoot = /<div[^>]+id=["'](app|root|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(s)
+  return emptyRoot || scripts >= 6 || (lazy >= 4 && htmlToText(s).length < 600)
+}
+
 function htmlToText(html) {
   return String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -161,6 +169,7 @@ export class Crawler {
     while (true) {
       if (this.state === 'cancelled') { this.stopReason = 'cancelled'; break }
       if (this.state === 'paused') { await this._waitResume(); continue }
+      if (this._stopRequested) break
       if (this.stats.pagesFetched >= this.config.maxPages) { this.stopReason = 'max-pages'; break }
       if (this.stats.imagesDiscovered >= this.config.maxImages) { this.stopReason = 'max-images'; break }
     if (this.stopReason === 'stalled') break
@@ -255,6 +264,15 @@ export class Crawler {
     return true
   }
 
+  /** 外部(如任务服务)在达到目标后请求停止,正常收尾而不是取消 */
+  requestStop(reason) {
+    if (this.state === 'done' || this.state === 'cancelled') return false
+    this.stopReason = reason || 'stopped'
+    this._stopRequested = true
+    this._wake()
+    return true
+  }
+
   cancel() {
     if (this.state === 'done' || this.state === 'cancelled') return false
     this._wantCancel = true
@@ -327,7 +345,10 @@ export class Crawler {
       }
 
       const pageText = String(htmlToText(res.text)).slice(0, 4000)
-      const pageRel = scorePageRelevance({ title: '', text: pageText, url: res.finalUrl }, this.config.matchTerms)
+      const qTitle = (function () { const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(res.text); return m ? htmlToText(m[1]).trim() : '' })()
+      const qH1 = (function () { const m = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(res.text); return m ? htmlToText(m[1]).trim() : '' })()
+      const qDesc = (function () { const m = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i.exec(res.text); return m ? m[1] : '' })()
+      const pageRel = scorePageRelevance({ title: qTitle, h1: qH1, description: qDesc, text: pageText, url: res.finalUrl }, this.config.matchTerms)
       // 正文太少(可能是 JS 页)时不判定,交给浏览器兜底或正常解析
       if ((row.depth || 0) > 0 && pageText.length > 200 && this.config.matchTerms && this.config.matchTerms.length && pageRel < (this.config.pageRelevanceThreshold || 0.12)) {
         this.stats.pagesFetched += 1
@@ -339,21 +360,24 @@ export class Crawler {
       }
       this.stats.pagesFetched += 1
       let pageHtml = res.text
-      if (this.config.useBrowserFallback && isThinHtml(pageHtml, { minText: this.config.thinMinText })) {
-        try {
-          const rendered = await renderHtml(res.finalUrl, { waitMs: this.config.browserWaitMs })
-          if (rendered && rendered.html && rendered.html.length > pageHtml.length) {
-            pageHtml = rendered.html
-            this.stats.browserRenders += 1
-            this.emit('crawl:browser-rendered', { url: res.finalUrl, images: rendered.images || 0 })
-          }
-        } catch (err) {
-          this.stats.browserFailures += 1
-          this.emit('crawl:browser-failed', { url: res.finalUrl, error: String(err.message || err).slice(0, 200) })
+      const canRender = this.config.useBrowserFallback && this.stats.browserRenders < (this.config.maxBrowserRenders || 20)
+      const thin = isThinHtml(pageHtml, { minText: this.config.thinMinText })
+      const dynamic = looksDynamic(pageHtml)
+      if (canRender && (thin || dynamic)) {
+        const html = await this._renderPage(res.finalUrl)
+        if (html && html.length > pageHtml.length) pageHtml = html
+      }
+      let parsed = parseHtml(pageHtml, res.finalUrl)
+      let assets = dedupeAssets(extractImages(parsed, res.finalUrl))
+      // 静态抓取没拿到图片、但页面明显依赖 JS:再用浏览器试一次
+      if (assets.length === 0 && canRender && !thin && looksDynamic(pageHtml)) {
+        const html = await this._renderPage(res.finalUrl)
+        if (html && html !== pageHtml) {
+          pageHtml = html
+          parsed = parseHtml(pageHtml, res.finalUrl)
+          assets = dedupeAssets(extractImages(parsed, res.finalUrl))
         }
       }
-      const parsed = parseHtml(pageHtml, res.finalUrl)
-      const assets = dedupeAssets(extractImages(parsed, res.finalUrl))
       const fresh = []
       for (const a of assets) {
         if (this.seenImages.has(a.imageUrl)) { this.stats.imagesDuplicated += 1; continue }
@@ -405,6 +429,19 @@ export class Crawler {
       dropped += 1
     }
     if (dropped) this.emit('crawl:domain-dropped', { domain, failures: n, dropped, reason: String(reason || '') })
+  }
+
+  async _renderPage(url) {
+    try {
+      const rendered = await renderHtml(url, { waitMs: this.config.browserWaitMs })
+      this.stats.browserRenders += 1
+      this.emit('crawl:browser-rendered', { url, images: (rendered && rendered.images) || 0 })
+      return (rendered && rendered.html) || ''
+    } catch (err) {
+      this.stats.browserFailures += 1
+      this.emit('crawl:browser-failed', { url, error: String(err.message || err).slice(0, 200) })
+      return ''
+    }
   }
 
   _allowedByPatterns(url) {

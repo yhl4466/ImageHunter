@@ -169,6 +169,14 @@ export function createApiRouter(ctx) {
     }
   })
 
+  add('POST', /^\/api\/assets\/([\w-]+)\/feedback$/, async (req, res, m) => {
+    const body = await readJsonBody(req, 64 * 1024)
+    if (typeof body.relevant !== 'boolean') return sendErr(res, 400, 'BAD_FEEDBACK', 'relevant 必须是布尔值')
+    const a = ctx.tasks.assets.setFeedback(m[1], body.relevant)
+    if (!a) return sendErr(res, 404, 'ASSET_NOT_FOUND', '资源不存在')
+    return sendOk(res, a)
+  })
+
   add('POST', /^\/api\/assets\/batch-download$/, async (req, res) => {
     const body = await readJsonBody(req)
     const out = await ctx.downloadBatch({ ids: body.ids, taskId: body.taskId, limit: body.limit })

@@ -162,6 +162,16 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_ai_usage_time ON ai_usage(created_at)')
     },
   },
+  {
+    version: 4,
+    up(db) {
+      // 3.1:可解释评分与低置信标记
+      db.exec('ALTER TABLE assets ADD COLUMN confidence REAL')
+      db.exec('ALTER TABLE assets ADD COLUMN score_breakdown TEXT')
+      db.exec('ALTER TABLE assets ADD COLUMN review_flag TEXT')
+      db.exec('CREATE INDEX idx_assets_review ON assets(review_flag)')
+    },
+  },
 ]
 
 export function currentVersion(db) {

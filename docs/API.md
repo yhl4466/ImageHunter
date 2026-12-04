@@ -77,8 +77,11 @@
 | GET | `/api/assets/:id/file` | 已下载文件 |
 | DELETE | `/api/assets/:id` | 删除记录 |
 | POST | `/api/assets/batch-download` | `{ids:[]}` 或 `{taskId,limit}` |
+| POST | `/api/assets/:id/feedback` | 用户反馈 `{relevant:true|false}`,写入 extra.feedback,不自动改评分 |
 
-资源库查询参数:`taskId`、`q`、`minWidth`、`minHeight`、`format`、`domain`、`downloaded`、`sort=newest|oldest|largest|widest`、`limit`、`offset`。
+资源库查询参数:`taskId`、`q`、`minWidth`、`minHeight`、`format`、`domain`、`downloaded`、`minRelevance`、`passedOnly`、`filteredOnly`、`reviewFlag=low-confidence`、`sort=newest|oldest|largest|widest`、`limit`、`offset`。
+
+每张资源额外返回:`relevance`、`quality`、`sourceScore`、`confidence`、`reviewFlag`、`scoreBreakdown`(dimensions/evidence/missing)。
 
 批量下载返回:
 

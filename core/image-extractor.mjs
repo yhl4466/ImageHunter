@@ -15,7 +15,8 @@ export function mimeFromExt(ext) {
 
 /**
  * 把解析结果里的图片候选转成标准资源对象。
- * 只做"证据归一":不通过改字符串猜测原图。
+ * 3.1:同时带上页面上下文(标题/描述/H1/正文)与图片局部上下文(alt/title/图注/附近文字/锚文本),
+ * 保证评分器拿到的是完整证据,而不是只有 URL。
  */
 export function extractImages(parsed, pageUrl, opts) {
   const o = opts || {}
@@ -24,6 +25,12 @@ export function extractImages(parsed, pageUrl, opts) {
   const seen = new Map()
   const now = o.discoveredAt || new Date().toISOString()
   const pageHost = hostOf(pageUrl)
+  const page = {
+    pageTitle: String((parsed && parsed.title) || '').slice(0, 300),
+    pageDescription: String((parsed && (parsed.description || (parsed.meta && parsed.meta.description))) || '').slice(0, 500),
+    pageH1: String((parsed && parsed.h1) || '').slice(0, 300),
+    pageText: String((parsed && parsed.text) || '').slice(0, 4000),
+  }
 
   for (const cand of (parsed && parsed.images) || []) {
     const abs = normalizeUrl(cand.url, base)
@@ -31,20 +38,28 @@ export function extractImages(parsed, pageUrl, opts) {
     if (/^data:|^blob:|^about:/i.test(abs)) continue
     const ext = extensionOf(abs)
     const mime = mimeFromExt(ext)
-    // 只接受图片扩展名或明确的图片型元数据;协议相对的奇怪资源先跳过
     const trustworthyKind = cand.kind === 'og' || cand.kind === 'twitter' || cand.kind === 'jsonld' || cand.kind === 'meta' || cand.kind === 'srcset'
     if (!mime && !trustworthyKind) continue
     const w = Number(cand.width) || 0
     const h = Number(cand.height) || 0
-    if (w > 0 && h > 0 && w <= 2 && h <= 2) continue // 追踪像素
+    if (w > 0 && h > 0 && w <= 2 && h <= 2) continue
+
+    const local = {
+      alt: String(cand.alt || '').slice(0, 300),
+      imgTitle: String(cand.title || '').slice(0, 300),
+      caption: String(cand.caption || '').slice(0, 400),
+      nearbyText: String(cand.nearbyText || '').slice(0, 400),
+      anchorText: String(cand.anchorText || '').slice(0, 300),
+    }
 
     const prior = seen.get(abs)
     if (prior) {
       prior.candidateWidth = Math.max(prior.candidateWidth, w)
       prior.evidence.push(cand.kind)
+      for (const k of Object.keys(local)) if (!prior[k] && local[k]) prior[k] = local[k]
       continue
     }
-    const rec = {
+    const rec = Object.assign({
       imageUrl: abs,
       sourcePage: pageUrl,
       sourceDomain: hostOf(abs) || pageHost,
@@ -58,11 +73,10 @@ export function extractImages(parsed, pageUrl, opts) {
       mimeType: mime || null,
       licenseStatus: 'unknown',
       licenseEvidence: [],
-      alt: cand.alt || '',
       candidateWidth: w,
       variant: classifyVariant(abs, cand),
       evidence: [cand.kind],
-    }
+    }, page, local)
     seen.set(abs, rec)
     out.push(rec)
   }
@@ -83,13 +97,16 @@ export function dedupeAssets(list) {
     const k = it.imageUrl
     const prev = map.get(k)
     if (!prev) { map.set(k, it); continue }
-    map.set(k, {
-      ...prev,
+    const merged = Object.assign({}, prev, {
       width: prev.width || it.width,
       height: prev.height || it.height,
       candidateWidth: Math.max(prev.candidateWidth || 0, it.candidateWidth || 0),
       evidence: Array.from(new Set([...(prev.evidence || []), ...(it.evidence || [])])),
     })
+    for (const k2 of ['alt', 'imgTitle', 'caption', 'nearbyText', 'anchorText']) {
+      if (!merged[k2] && it[k2]) merged[k2] = it[k2]
+    }
+    map.set(k, merged)
   }
   return [...map.values()]
 }

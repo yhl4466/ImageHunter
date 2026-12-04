@@ -1,42 +1,92 @@
 /**
- * 规则驱动的图片相关性评估。
- * 明确区分五个维度,不做"视觉识别概率"式的黑箱打分:
- *   relevance    文本匹配度(标题/alt/文件名/URL/页面正文)
- *   quality      分辨率与格式
- *   sourceScore  来源可信度(来自来源发现阶段的域名评分)
- *   completeness 元数据完整度
- *   license      授权信息状况(不参与相关性,单独展示)
+ * 相关性引擎 v2(3.1)
+ *
+ * 设计要点:
+ * 1) 图片不独立评分,而是把"图片自身文本 → 局部上下文 → 页面主题 → 来源"分层加权;
+ * 2) 需求按语义分组(主体/属性/风格/排除),同义词在组内是"或",组间才是"与";
+ * 3) 每个结论都有证据(哪个字段命中了哪个词),分数可解释;
+ * 4) 质量/来源/完备度/授权与相关性分开,不混成一个黑箱分。
  */
 
+const FIELD_WEIGHTS = [
+  { key: 'alt', weight: 1.0 },
+  { key: 'caption', weight: 1.0 },
+  { key: 'imgTitle', weight: 0.95 },
+  { key: 'nearbyText', weight: 0.85 },
+  { key: 'anchorText', weight: 0.8 },
+  { key: 'pageTitle', weight: 0.6 },
+  { key: 'pageH1', weight: 0.6 },
+  { key: 'pageDescription', weight: 0.55 },
+  { key: 'filename', weight: 0.55 },
+  { key: 'imageUrl', weight: 0.45 },
+  { key: 'pageText', weight: 0.3 },
+  { key: 'sourceDomain', weight: 0.2 },
+]
+
+const STRONG_FIELDS = new Set(['alt', 'caption', 'imgTitle', 'nearbyText', 'anchorText'])
 const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'at', 'to', 'for', 'with', 'image', 'photo', 'picture'])
 
-function terms(intent) {
+function fieldTexts(asset) {
+  let filename = ''
+  try {
+    const u = new URL(String(asset.imageUrl || ''))
+    filename = decodeURIComponent(u.pathname.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '')
+  } catch { filename = '' }
+  return {
+    alt: String(asset.alt || '').toLowerCase(),
+    caption: String(asset.caption || '').toLowerCase(),
+    imgTitle: String(asset.imgTitle || asset.title || '').toLowerCase(),
+    nearbyText: String(asset.nearbyText || '').toLowerCase(),
+    anchorText: String(asset.anchorText || '').toLowerCase(),
+    pageTitle: String(asset.pageTitle || '').toLowerCase(),
+    pageH1: String(asset.pageH1 || '').toLowerCase(),
+    pageDescription: String(asset.pageDescription || '').toLowerCase(),
+    filename: filename.toLowerCase(),
+    imageUrl: String(asset.imageUrl || '').toLowerCase(),
+    pageText: String(asset.pageText || '').toLowerCase(),
+    sourceDomain: String(asset.sourceDomain || '').toLowerCase(),
+  }
+}
+
+function cleanTerms(list) {
   const out = []
-  const push = (t) => {
-    const s = String(t || '').trim().toLowerCase()
-    if (!s || s.length < 1) return
-    if (STOP.has(s)) return
-    out.push(s)
+  for (const raw of list || []) {
+    const t = String(raw == null ? '' : raw).trim().toLowerCase()
+    if (!t || t.length < 1 || STOP.has(t)) continue
+    out.push(t)
   }
-  // 优先用多语言匹配词(NL 层已做同义词扩展),否则退回原始关键词
-  if (Array.isArray(intent.matchTerms) && intent.matchTerms.length) {
-    for (const t of intent.matchTerms) push(t)
-    return Array.from(new Set(out))
-  }
-  if (intent.subject) push(intent.subject)
-  for (const k of intent.keywords || []) push(k)
   return Array.from(new Set(out))
 }
 
-function assetText(asset) {
-  return [
-    asset.alt || '',
-    asset.pageTitle || '',
-    asset.pageText || '',
-    asset.imageUrl || '',
-    asset.sourcePage || '',
-    (asset.tags || []).join(' '),
-  ].join(' ').toLowerCase()
+/** 从 intent 构建语义分组;同义词在组内是"或" */
+export function buildRequirementGroups(intent) {
+  const it = intent || {}
+  const subject = cleanTerms([it.subject, ...(it.subjectTerms || [])])
+  const subjectSet = new Set(subject)
+  const keywords = cleanTerms([...(it.keywords || []), ...(it.matchTerms || [])]).filter((t) => !subjectSet.has(t))
+  return {
+    subject,
+    keywords,
+    styles: cleanTerms(it.styles || []),
+    exclude: cleanTerms([...(it.excludeTerms || []), ...(it.exclude || [])]),
+  }
+}
+
+function bestMatch(terms, texts) {
+  // 返回该组命中的最佳证据:{field, weight, term, phrase}
+  let best = null
+  for (const term of terms) {
+    for (const f of FIELD_WEIGHTS) {
+      const hay = texts[f.key]
+      if (!hay || !hay.includes(term)) continue
+      let weight = f.weight
+      // 精确短语(带空格且整段出现)额外加权
+      const phrase = term.includes(' ') && hay.includes(term)
+      if (phrase) weight = Math.min(1, weight + 0.1)
+      if (!best || weight > best.weight) best = { field: f.key, weight: +weight.toFixed(2), term, phrase: !!phrase }
+    }
+  }
+  return best
 }
 
 function qualityScore(asset) {
@@ -44,8 +94,7 @@ function qualityScore(asset) {
   const h = Number(asset.height) || 0
   let score = 0.5
   if (w && h) {
-    const mp = (w * h) / 1000000
-    score = Math.max(0.1, Math.min(1, mp / 2)) // 2MP 及以上视为满档
+    score = Math.max(0.1, Math.min(1, (w * h) / 1000000 / 2))
     if (w < 400) score = Math.min(score, 0.3)
   }
   const fmt = String(asset.format || asset.mimeType || '').toUpperCase()
@@ -65,105 +114,133 @@ function completenessScore(asset) {
 }
 
 /**
- * 评估一张候选图片。
+ * 评分主入口。
  * opts: { sourceScore, threshold }
- * 返回可解释的评分对象。
+ * 返回:相关性/质量/来源/完备度 + 分组证据 + 低置信标记(不混成一个分数)
  */
 export function scoreAsset(asset, intent, opts) {
   const o = opts || {}
-  const ts = terms(intent || {})
-  const text = assetText(asset)
-  const reasons = []
+  const texts = fieldTexts(asset || {})
+  const groups = buildRequirementGroups(intent)
+  const threshold = o.threshold == null ? ((intent && intent.relevanceThreshold) || 0.35) : o.threshold
 
-  const matched = []
-  for (const t of ts) if (text.includes(t)) matched.push(t)
+  const evidence = []
+  const missing = []
 
-  // 排除词一票否决
+  const subjectHit = groups.subject.length ? bestMatch(groups.subject, texts) : null
+  if (subjectHit) evidence.push(Object.assign({ group: 'subject' }, subjectHit))
+  else if (groups.subject.length) missing.push('主体')
+
+  const keywordHit = groups.keywords.length ? bestMatch(groups.keywords, texts) : null
+  if (keywordHit) evidence.push(Object.assign({ group: 'keywords' }, keywordHit))
+  else if (groups.keywords.length) missing.push('关键词')
+
+  const styleHit = groups.styles.length ? bestMatch(groups.styles, texts) : null
+  if (styleHit) evidence.push(Object.assign({ group: 'styles' }, styleHit))
+  else if (groups.styles.length) missing.push('风格')
+
+  // 页面主题:只看页面级字段
+  const pageTexts = { pageTitle: texts.pageTitle, pageH1: texts.pageH1, pageDescription: texts.pageDescription, pageText: texts.pageText }
+  const pageTerms = cleanTerms([...(groups.subject || []), ...(groups.keywords || [])])
+  const pageHit = pageTerms.length ? bestMatch(pageTerms, pageTexts) : null
+
+  // 排除词一票否决(所有字段都查)
   const excluded = []
-  const exList = (intent && Array.isArray(intent.excludeTerms) && intent.excludeTerms.length) ? intent.excludeTerms : ((intent && intent.exclude) || [])
-  for (const ex of exList) {
-    const e = String(ex).toLowerCase().trim()
-    if (e && text.includes(e)) excluded.push(e)
+  for (const ex of groups.exclude) {
+    for (const f of FIELD_WEIGHTS) {
+      if (texts[f.key] && texts[f.key].includes(ex)) { excluded.push({ term: ex, field: f.key }); break }
+    }
   }
 
-  const coverage = ts.length ? matched.length / ts.length : 0
-  let relevance = coverage
-  // 主体命中(含多语言同义词)是强信号
-  const subjectTerms = (intent && Array.isArray(intent.subjectTerms) && intent.subjectTerms.length)
-    ? intent.subjectTerms.map((t) => String(t).toLowerCase())
-    : (intent && intent.subject ? [String(intent.subject).toLowerCase()] : [])
-  const subjectHit = subjectTerms.some((t) => t && text.includes(t))
-  if (subjectHit) relevance = Math.min(1, relevance + 0.3)
-  if (intent && intent.subject) {
-    const subj = String(intent.subject).toLowerCase()
-    if (String(asset.pageTitle || '').toLowerCase().includes(subj)) relevance = Math.min(1, relevance + 0.1)
-    if (String(asset.alt || '').toLowerCase().includes(subj)) relevance = Math.min(1, relevance + 0.1)
+  const subjectScore = subjectHit ? subjectHit.weight : 0
+  const keywordScore = keywordHit ? keywordHit.weight : 0
+  const styleScore = styleHit ? styleHit.weight : 0
+  const themeScore = pageHit ? pageHit.weight : 0
+
+  let relevance
+  if (!groups.subject.length && !groups.keywords.length) {
+    relevance = 0.5 // 没有任何需求词,不做文本判断
+  } else {
+    relevance = 0.45 * subjectScore + 0.25 * keywordScore + 0.1 * styleScore + 0.2 * themeScore
   }
   relevance = +Math.max(0, Math.min(1, relevance)).toFixed(3)
 
-  const quality = qualityScore(asset)
-  const completeness = completenessScore(asset)
+  // 证据强度:有没有"图片自身/局部"的文本
+  const strongFields = FIELD_WEIGHTS.filter((f) => STRONG_FIELDS.has(f.key) && texts[f.key])
+  const maxFieldWeight = Math.max(0, ...FIELD_WEIGHTS.filter((f) => texts[f.key]).map((f) => f.weight))
+  const evidenceWeak = strongFields.length === 0 || maxFieldWeight < 0.6
+
+  const quality = qualityScore(asset || {})
+  const completeness = completenessScore(asset || {})
   const sourceScore = o.sourceScore == null ? 0.5 : +Math.max(0, Math.min(1, o.sourceScore)).toFixed(3)
-  const threshold = o.threshold == null ? ((intent && intent.relevanceThreshold) || 0.35) : o.threshold
 
   let filteredReason = null
-  if (excluded.length) filteredReason = '命中排除词: ' + excluded.slice(0, 3).join(', ')
-  else if (relevance < threshold) filteredReason = '相关度 ' + relevance.toFixed(2) + ' 低于阈值 ' + threshold
-
-  // 已知尺寸时才做硬性过滤;未知尺寸留给下载后复查
-  if (!filteredReason && intent && intent.minWidth && asset.width && asset.width < intent.minWidth) {
-    filteredReason = '宽度 ' + asset.width + ' < ' + intent.minWidth
+  let reviewFlag = null
+  if (excluded.length) filteredReason = '命中排除词: ' + excluded.map((x) => x.term).slice(0, 3).join(', ')
+  else if (relevance < threshold) {
+    if (evidenceWeak) {
+      filteredReason = '证据不足(无 alt/图注/附近文本),标记待复核'
+      reviewFlag = 'low-confidence'
+    } else {
+      filteredReason = '相关度 ' + relevance.toFixed(2) + ' 低于阈值 ' + threshold
+    }
   }
+  if (!filteredReason && intent && intent.minWidth && asset.width && asset.width < intent.minWidth) filteredReason = '宽度 ' + asset.width + ' < ' + intent.minWidth
   if (!filteredReason && intent && intent.formats && intent.formats.length && asset.format) {
     const fmt = String(asset.format).toUpperCase().replace('JPG', 'JPEG')
     if (!intent.formats.map((f) => String(f).toUpperCase()).includes(fmt)) filteredReason = '格式 ' + fmt + ' 不在允许列表'
   }
 
-  if (matched.length) reasons.push('命中关键词: ' + matched.slice(0, 5).join(', '))
-  if (excluded.length) reasons.push('命中排除词: ' + excluded.join(', '))
+  const reasons = []
+  for (const e of evidence) reasons.push(e.group + ' 命中「' + e.term + '」(' + e.field + ')')
+  if (excluded.length) reasons.push('排除词命中: ' + excluded.map((x) => x.term + '@' + x.field).join(', '))
+  if (pageHit) reasons.push('页面主题命中「' + pageHit.term + '」(' + pageHit.field + ')')
+  if (reviewFlag) reasons.push('缺少图片局部文本,无法确认')
   if (asset.width && asset.height) reasons.push('尺寸 ' + asset.width + '×' + asset.height)
   if (asset.format) reasons.push('格式 ' + asset.format)
-  reasons.push('来源分 ' + sourceScore.toFixed(2) + ' · 完备度 ' + completeness.toFixed(2))
 
   return {
     relevance,
     quality,
     sourceScore,
     completeness,
-    matched,
-    excluded,
+    dimensions: { subject: +subjectScore.toFixed(2), keywords: +keywordScore.toFixed(2), styles: +styleScore.toFixed(2), pageTheme: +themeScore.toFixed(2) },
+    evidence,
+    missing,
+    excluded: excluded.map((x) => x.term),
+    matched: evidence.map((e) => e.term),
     reasons,
     pass: !filteredReason,
     filteredReason,
+    reviewFlag,
+    confidence: evidenceWeak ? 0.3 : +(0.5 + Math.min(0.5, relevance)).toFixed(2),
     threshold,
-    licenseStatus: asset.licenseStatus || 'unknown',
-    method: 'rules:text+metadata',
+    licenseStatus: (asset && asset.licenseStatus) || 'unknown',
+    method: 'rules:weighted-v2',
   }
 }
 
-/**
- * 页面级相关性:判断"这个页面值不值得继续抓/提取图片"。
- * 只用页面标题、正文片段、URL,不调用模型。
- */
+/** 页面级相关性:标题/H1/描述/正文/URL 加权,不做硬淘汰 */
 export function scorePageRelevance(page, terms) {
   const ts = (terms || []).map((t) => String(t).toLowerCase()).filter(Boolean)
   if (!ts.length) return 1
-  const title = String((page && page.title) || '').toLowerCase()
-  const text = String((page && page.text) || '').toLowerCase()
-  const url = String((page && page.url) || '').toLowerCase()
-  let hits = 0
-  let titleHit = false
+  const fields = [
+    { text: String((page && page.title) || '').toLowerCase(), w: 1.0 },
+    { text: String((page && page.h1) || '').toLowerCase(), w: 0.9 },
+    { text: String((page && page.description) || '').toLowerCase(), w: 0.8 },
+    { text: String((page && page.text) || '').toLowerCase(), w: 0.4 },
+    { text: String((page && page.url) || '').toLowerCase(), w: 0.5 },
+  ]
+  let best = 0
   for (const t of ts) {
-    if (!t) continue
-    if (text.includes(t) || url.includes(t)) hits += 1
-    if (title.includes(t)) titleHit = true
+    for (const f of fields) if (f.text.includes(t)) best = Math.max(best, f.w)
   }
-  const coverage = hits / ts.length
-  return +Math.min(1, coverage + (titleHit ? 0.25 : 0)).toFixed(3)
+  return best
 }
 
-/** 面向界面的简要说明 */
 export function explainScore(score) {
   if (!score) return '未评估'
-  return '相关度 ' + Math.round(score.relevance * 100) + '% · 质量 ' + Math.round(score.quality * 100) + '% · 来源 ' + Math.round(score.sourceScore * 100) + '%'
+  const d = score.dimensions || {}
+  return '相关度 ' + Math.round((score.relevance || 0) * 100) + '%(主体 ' + Math.round((d.subject || 0) * 100)
+    + '% · 属性 ' + Math.round((d.keywords || 0) * 100) + '% · 页面 ' + Math.round((d.pageTheme || 0) * 100) + '%)'
 }

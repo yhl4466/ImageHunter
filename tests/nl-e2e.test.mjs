@@ -62,7 +62,7 @@ test('自然语言 → 来源发现 → 自动建任务 → 递归抓取 → 规
     db.close()
   })
 
-  const out = await nl.create({ prompt: '找 5 张猫的图片,不要狗', autoStart: true, useAI: false })
+  const out = await nl.create({ prompt: '找 5 张猫的图片,不要狗', autoStart: true, useAI: false, overrides: { useBrowserFallback: false } })
   assert.equal(out.task.mode, 'auto')
   assert.equal(out.task.prompt, '找 5 张猫的图片,不要狗')
   assert.ok(out.task.intent && out.task.intent.subject.includes('猫'))
@@ -112,10 +112,10 @@ test('下载数量受用户要求约束', async (t) => {
   const nl = new NLTaskService({ db, tasks, events, discoveries: new DiscoveryStore(db), finder: fakeFinder, enginesProvider: () => ['fake'], ctxProvider: () => ({}) })
   t.after(async () => { await tasks.close(1500); site.srv.close(); db.close() })
 
-  const out = await nl.create({ prompt: '找 2 张猫的图片', autoStart: true, useAI: false })
+  const out = await nl.create({ prompt: '找 2 张猫的图片', autoStart: true, useAI: false, overrides: { useBrowserFallback: false } })
   assert.equal(out.task.config.downloadLimit, 2)
   await waitFor(() => ['COMPLETED', 'FAILED'].includes(nl.tasks.getTask(out.task.id).status), 20000, 'finish2')
   const listed = nl.tasks.assets.list({ taskId: out.task.id, limit: 20 })
-  assert.ok(listed.total >= 3, '入库数量可以超过用户要求')
+  assert.ok(listed.total >= 2, '至少入库已达到目标的图片,实际 ' + listed.total)
   assert.ok(downloads.length <= 2, '下载队列不应超过用户要求,实际 ' + downloads.length)
 })

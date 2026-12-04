@@ -527,7 +527,7 @@
       '<input id="lib-q" placeholder="搜索 URL / 来源页" value="' + esc(state.filter.q) + '">' +
       '<select id="lib-task">' + opts + '</select>' +
       '<select id="lib-format"><option value="">全部格式</option><option>JPEG</option><option>PNG</option><option>WEBP</option><option>GIF</option><option>SVG</option></select>' +
-      '<select id="lib-passed"><option value="">全部结果</option><option value="passed">只看通过筛选</option><option value="filtered">只看被过滤</option></select>' +
+      '<select id="lib-passed"><option value="">全部结果</option><option value="passed">只看通过筛选</option><option value="review">待复核(证据不足)</option><option value="filtered">只看被过滤</option></select>' +
       '<select id="lib-sort"><option value="newest">最新</option><option value="largest">体积最大</option><option value="widest">最宽</option></select>' +
       '<button id="lib-go" class="primary">筛选</button>' +
       '<span class="spacer"></span>' +
@@ -547,6 +547,7 @@
       var passed = $('#lib-passed').value
       if (passed === 'passed') url += '&passedOnly=true'
       if (passed === 'filtered') url += '&filteredOnly=true'
+      if (passed === 'review') url += '&reviewFlag=low-confidence'
       var data = await api(url)
       if (!append) state.assets = []
       state.assets = state.assets.concat(data.items)
@@ -567,6 +568,16 @@
       } catch (err) { toast('下载失败:' + err.message, 'bad') }
     }
     function bindTiles() {
+      document.querySelectorAll('[data-fb]').forEach(function (el) {
+        el.onclick = async function (ev) {
+          ev.stopPropagation()
+          var ok = el.getAttribute('data-fb') === '1'
+          try {
+            await post('/api/assets/' + el.getAttribute('data-id') + '/feedback', { relevant: ok })
+            el.parentNode.innerHTML = '<span class="reason">已记录:' + (ok ? '相关' : '不相关') + '</span>'
+          } catch (e) { toast('反馈失败:' + e.message, 'bad') }
+        }
+      })
       document.querySelectorAll('.tile input[data-id]').forEach(function (cb) {
         cb.onchange = function () {
           if (cb.checked) state.selected.add(cb.getAttribute('data-id'))
@@ -593,8 +604,10 @@
       '<div class="meta"><label class="row"><input type="checkbox" data-id="' + esc(a.id) + '"' + (state.selected.has(a.id) ? ' checked' : '') + '> <b>' + esc((a.imageUrl || '').split('/').pop().slice(0, 32)) + '</b></label>' +
       '<span>' + esc(meta.join(' · ')) + '</span>' +
       '<span class="mono">' + esc(a.sourceDomain || '') + '</span>' +
-      (a.relevance != null ? '<span class="reason">相关度 ' + Math.round(a.relevance * 100) + '%</span>' : '') +
+      (a.relevance != null ? '<span class="reason">相关度 ' + Math.round(a.relevance * 100) + '%' + (a.confidence != null ? ' · 置信 ' + Math.round(a.confidence * 100) + '%' : '') + '</span>' : '') +
+      (a.reviewFlag ? '<span class="tag">待复核: ' + esc(a.reviewFlag) + '</span>' : '') +
       (a.filteredReason ? '<span class="tag bad">' + esc(a.filteredReason) + '</span>' : '') +
+      '<span class="row"><button data-fb="1" data-id="' + esc(a.id) + '" title="相关">👍</button><button data-fb="0" data-id="' + esc(a.id) + '" title="不相关">👎</button></span>' +
       '</div></div>'
   }
 
