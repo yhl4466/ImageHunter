@@ -1,6 +1,0 @@
-feat(crawl): 不相关图片不入库 + 页面级相关度闸门 + 图流站不递归
-
-- 默认策略:图片相关度不达标时直接丢弃(只发事件/写日志),不再写入 assets;keepFiltered 可显式保留
-- 新增页面闸门:非种子页正文/标题/URL 与需求匹配不足时,不提取图片、不继续递归(crawl:page-skipped)
-- flickr/pinterest/500px/behance/deviantart/tumblr 等图流站只抓种子页,不递归(noRecurseDomains)
-- 新增测试:页面闸门;NL 端到端改为校验"不落库"
