@@ -1,7 +1,0 @@
-fix(crawl): 停止条件改为有效结果数,候选数不再提前结束任务
-
-- 移除 imagesDiscovered >= maxImages 的提前停止;新增 maxCandidates 安全阀,stopReason 改为 max-candidates
-- 达到 downloadLimit 时由任务服务 requestStop('target-reached') 正常收尾
-- NL 预算:maxCandidates = 目标×10,maxPages = 20+目标×6(不再按候选数放大)
-- 域名熔断默认 2→3 次,成功一次即清零,降低误判
-- 新增测试:12 张无关候选不影响继续探索到目标图;58 项全绿
