@@ -139,6 +139,12 @@ export class TaskService {
       this._emit(type, data)
       if (type === 'crawl:page-failed') {
         this._log({ taskId: task.id, url: data.url, level: 'warn', eventType: type, message: data.error || data.reason || ('HTTP ' + data.status) })
+        try {
+          const status = data.reason === 'robots' ? 'restricted'
+            : (data.status === 401 || data.status === 403 ? 'restricted'
+              : (data.status === 429 ? 'rate-limited' : 'unreachable'))
+          this.discoveries && this.discoveries.updateStatus(task.id, data.url, status, data.error || data.reason || ('HTTP ' + data.status))
+        } catch { /* 诊断信息失败不影响抓取 */ }
       } else if (type === 'crawl:page-fetched') {
         this._log({ taskId: task.id, url: data.url, level: 'info', eventType: type, message: '抓取成功,发现图片 ' + (data.images || 0) + ' 张' })
       } else if (type.startsWith('task:')) {

@@ -172,6 +172,20 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_assets_review ON assets(review_flag)')
     },
   },
+  {
+    version: 5,
+    up(db) {
+      // 3.2:候选来源溯源与准入状态
+      db.exec('ALTER TABLE discoveries ADD COLUMN engine TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN query TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN rank INTEGER')
+      db.exec('ALTER TABLE discoveries ADD COLUMN title TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN snippet TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN status TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN relevance REAL')
+      db.exec('CREATE INDEX idx_discoveries_status ON discoveries(task_id, status)')
+    },
+  },
 ]
 
 export function currentVersion(db) {

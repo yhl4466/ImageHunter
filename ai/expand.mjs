@@ -77,27 +77,39 @@ export function expandQueries(intent, opts) {
   const subject = String(intent.subject || '').trim()
   const keywords = (intent.keywords || []).filter(Boolean)
   const styles = (intent.styles || []).filter(Boolean)
+  const subjectTerms = Array.from(new Set([subject, ...synonymsFor(subject)].filter(Boolean)))
   const out = []
   const seen = new Set()
-  const push = (q, lang, kind) => {
+
+  const hasSubject = (q) => {
+    const s = String(q || '').toLowerCase()
+    return subjectTerms.some((t) => t && s.includes(String(t).toLowerCase()))
+  }
+  const push = (q, lang, kind, reasons) => {
     const s = String(q || '').replace(/\s+/g, ' ').trim()
     if (!s || seen.has(s.toLowerCase())) return
+    // 3.2 主体锁定:没有主体(或其同义词)的查询一律不生成,避免搜到"魔女/摄影"等泛主题
+    if (!hasSubject(s)) return
     seen.add(s.toLowerCase())
-    out.push({ q: s, lang: lang || (hasCJK(s) ? 'zh' : 'en'), kind: kind || 'base' })
+    out.push({ q: s, lang: lang || (hasCJK(s) ? 'zh' : 'en'), kind: kind || 'base', subject, includesSubject: true, reasons: reasons || [] })
   }
 
-  if (subject) push(subject, hasCJK(subject) ? 'zh' : 'en', 'subject')
-  const others = keywords.filter((k) => k && k !== subject)
-  if (others.length) push(others.slice(0, 2).join(' '), 'any', 'keywords')
+  if (subject) {
+    push(subject, hasCJK(subject) ? 'zh' : 'en', 'subject', ['核心主体'])
+    const syn = synonymsFor(subject)
+    if (syn.length) push(subject + ' ' + syn.slice(0, 2).join(' '), 'en', 'synonym', ['主体 + 同义词'])
+  }
+  if (subject && styles.length) push(subject + ' ' + styles[0], hasCJK(subject) ? 'zh' : 'en', 'styled', ['主体 + 风格'])
+  if (subject && intent.mediaType && intent.mediaType !== 'any') push(subject + ' ' + intent.mediaType, 'en', 'media', ['主体 + 类型'])
+  // 旧版对照查询:直接用原始描述,保留用户最初表达
+  if (o.rawPrompt && hasSubject(o.rawPrompt)) push(String(o.rawPrompt).trim().slice(0, 100), 'any', 'legacy', ['原始描述(旧版对照)'])
 
-  const syn = []
-  for (const t of [subject, ...keywords.slice(0, 3)]) syn.push(...synonymsFor(t))
-  const synUniq = Array.from(new Set(syn))
-  if (synUniq.length) push(synUniq.slice(0, 3).join(' '), 'en', 'synonym')
-
-  if (subject && styles.length) push(subject + ' ' + styles[0], hasCJK(subject) ? 'zh' : 'en', 'styled')
-  if (subject && intent.mediaType && intent.mediaType !== 'any') push(subject + ' ' + intent.mediaType, 'en', 'media')
-
-  for (const kw of others.slice(0, 2)) push(kw, hasCJK(kw) ? 'zh' : 'en', 'keyword')
+  if (!out.length) {
+    // 没识别出主体时退回关键词,但标记 lowConfidence 供诊断
+    const fallback = keywords.slice(0, 2).join(' ') || String(o.rawPrompt || '').slice(0, 60)
+    if (fallback) {
+      out.push({ q: fallback, lang: hasCJK(fallback) ? 'zh' : 'en', kind: 'fallback', subject: '', includesSubject: false, reasons: ['未识别主体,使用关键词兜底'] })
+    }
+  }
   return out.slice(0, max)
 }

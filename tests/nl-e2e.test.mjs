@@ -45,8 +45,10 @@ test('自然语言 → 来源发现 → 自动建任务 → 递归抓取 → 规
       engines: ['fake'],
       results: 3,
       sources: [{ domain: '127.0.0.1', score: 6, known: false, lowValue: false, hits: 3, engines: ['fake'], seeds: [seed], titles: ['fixture'], reason: { hits: 3 } }],
-      allSources: [],
-      seeds: [{ url: seed, domain: '127.0.0.1', score: 6 }],
+      candidates: [{ url: seed, domain: '127.0.0.1', status: 'accept', relevance: 0.8, reasons: ['fixture'], engine: 'fake', query: 'q', rank: 1, title: 'fixture', snippet: '' }],
+      accepted: [{ url: seed, domain: '127.0.0.1', status: 'accept', relevance: 0.8 }],
+      pending: [], rejected: [],
+      seeds: [{ url: seed, domain: '127.0.0.1', score: 6, status: 'accept', provenance: { query: 'q', engine: 'fake', rank: 1, title: 'fixture', snippet: '' } }],
       errors: [],
     }
   }

@@ -1,5 +1,6 @@
 import { IntentService } from '../ai/intent.mjs'
 import { expandQueries, buildMatchTerms } from '../ai/expand.mjs'
+import { rerankCandidates, applyRerank } from '../ai/rerank.mjs'
 import { findSources } from '../discovery/source-finder.mjs'
 import { DiscoveryStore } from '../storage/discoveries.mjs'
 import { normalizeUrl, hostOf } from '../core/url-utils.mjs'
@@ -26,7 +27,12 @@ export function buildCrawlConfig(intent, discovery, overrides) {
   const seeds = (discovery.seeds || []).map((s) => s.url).filter(Boolean)
   const domains = Array.from(new Set((discovery.seeds || []).map((s) => s.domain || hostOf(s.url)).filter(Boolean)))
   const domainScores = {}
-  for (const s of discovery.sources || []) domainScores[s.domain] = normalizeDomainScore(s.score)
+  const admitted = discovery.accepted || discovery.sources || []
+  for (const s of admitted) {
+    const d = s.domain
+    const score = Math.max(domainScores[d] || 0, Number(s.relevance != null ? s.relevance * 0.9 : s.score) || 0)
+    domainScores[d] = normalizeDomainScore(score)
+  }
 
   const target = clamp(intent.maxImages, 1, 500, 40)
   // 候选上限是安全阀,不是停止条件;有效结果数由 downloadLimit 控制
@@ -76,6 +82,7 @@ export class NLTaskService {
     this.tasks = o.tasks
     this.db = o.db
     this.events = o.events || null
+    this.providers = o.providers || null
     this.discoveries = o.discoveries || new DiscoveryStore(o.db)
     this.intentService = o.intentService || new IntentService({ providers: o.providers, events: o.events })
     this.ctxProvider = o.ctxProvider || (() => ({}))
@@ -93,7 +100,7 @@ export class NLTaskService {
   async parse(prompt, opts) {
     const o = opts || {}
     const { intent, meta } = await this.intentService.parse(prompt, { useAI: o.useAI !== false })
-    const queryList = expandQueries(intent, { maxQueries: o.maxQueries || 5 })
+    const queryList = expandQueries(intent, { maxQueries: o.maxQueries || 5, rawPrompt: prompt })
     // 多语言同义词进入评分词表,否则中文需求匹配不到英文页面
     Object.assign(intent, buildMatchTerms(intent))
     return { intent, queries: queryList, meta, aiAvailable: this.intentService.aiAvailable }
@@ -106,6 +113,7 @@ export class NLTaskService {
   async create({ prompt, overrides, autoStart, useAI }) {
     const o = overrides || {}
     const parsed = await this.parse(prompt, { useAI })
+    const aiIntent = Object.assign({}, parsed.intent)
     const intent = Object.assign({}, parsed.intent)
     // 前端允许在预览阶段修正理解结果
     if (o.intent && typeof o.intent === 'object') {
@@ -122,6 +130,14 @@ export class NLTaskService {
       Object.assign(intent, buildMatchTerms(intent))
     }
     if (o.maxImages) intent.maxImages = clamp(o.maxImages, 1, 500, intent.maxImages)
+    // 条件优先级:人工修改 > AI 解析 > 默认;四份都留档,便于诊断
+    const conditions = {
+      original: String(prompt).slice(0, 2000),
+      ai: aiIntent,
+      manual: o.intent || null,
+      effective: intent,
+      priority: 'manual > ai > default',
+    }
 
     const ctx = this.ctxProvider()
     const discovery = await this.finder(intent, parsed.queries, {
@@ -133,13 +149,40 @@ export class NLTaskService {
       searchFn: this.searchFn || undefined,
     })
 
+    // 文本型 AI 二次排序:只对规则接受的候选做重排,失败保留规则结果
+    let rerank = { applied: false }
+    if (this.providers && this.providers.status().configured) {
+      try {
+        const rr = await rerankCandidates({ providers: this.providers, intent, conditions, candidates: discovery.candidates })
+        if (rr.applied) {
+          applyRerank(discovery, rr.items)
+          rerank = { applied: true, provider: rr.provider, count: rr.items.length, fromCache: !!rr.fromCache }
+        } else {
+          rerank = { applied: false, error: rr.error }
+        }
+      } catch (err) {
+        rerank = { applied: false, error: String(err.message || err) }
+      }
+    }
+
     if (!discovery.seeds.length) {
-      const err = Object.assign(new Error('没有发现可用来源:搜索没有返回带来源页的结果,可稍后重试或改用手动 URL 采集'), { statusCode: 422 })
-      err.details = { queries: parsed.queries, errors: discovery.errors }
+      const err = Object.assign(new Error('没有发现可用来源:候选网页都没有通过准入审查,不做凑数。可放宽条件、换关键词或改用手动 URL 采集'), { statusCode: 422 })
+      err.details = {
+        queries: parsed.queries,
+        candidates: (discovery.candidates || []).length,
+        accepted: discovery.seeds.length,
+        pending: (discovery.pending || []).length,
+        rejected: (discovery.rejected || []).length,
+        errors: discovery.errors,
+      }
       throw err
     }
 
     const config = buildCrawlConfig(intent, discovery, o)
+    config.conditions = conditions
+    config.queries = parsed.queries
+    config.rerank = rerank
+    config.pendingCandidates = (discovery.pending || []).slice(0, 20)
     const task = this.tasks.createTask({
       name: '智能采集:' + (intent.subject || String(prompt).slice(0, 18)),
       mode: 'auto',
@@ -148,18 +191,25 @@ export class NLTaskService {
       intent: Object.assign({}, intent, { relevanceThreshold: config.relevanceThreshold }),
     })
 
-    for (const s of discovery.sources.slice(0, 20)) {
+    const allCandidates = discovery.candidates || []
+    for (const c of allCandidates.slice(0, 80)) {
       try {
         this.discoveries.add({
-          taskId: task.id, prompt: String(prompt).slice(0, 500), domain: s.domain,
-          url: s.seeds[0] || null, kind: 'search', score: s.score, reason: s.reason,
+          taskId: task.id, prompt: String(prompt).slice(0, 500), domain: c.domain,
+          url: c.url, kind: 'search', score: c.relevance, reason: { reasons: c.reasons },
+          engine: c.engine, query: c.query, rank: c.rank, title: c.title, snippet: c.snippet,
+          status: c.status, relevance: c.relevance,
         })
       } catch { /* 来源记录失败不影响任务 */ }
     }
 
     this._emit('source:discovered', {
-      taskId: task.id, queries: discovery.queries, sources: discovery.sources.slice(0, 10),
+      taskId: task.id, queries: discovery.queries,
+      sources: (discovery.accepted || []).slice(0, 10),
       seeds: discovery.seeds.length, results: discovery.results,
+      admitted: discovery.seeds.length,
+      pending: (discovery.pending || []).length,
+      rejected: (discovery.rejected || []).length,
     })
     this._emit('nl:task-created', { taskId: task.id, intent, source: parsed.meta.source })
 
@@ -168,11 +218,19 @@ export class NLTaskService {
       task: this.tasks.getTask(task.id),
       intent,
       queries: parsed.queries,
+      conditions,
+      rerank,
       discovery: {
         queries: discovery.queries,
         engines: discovery.engines,
         results: discovery.results,
-        sources: discovery.sources.slice(0, 10),
+        candidates: allCandidates.length,
+        accepted: (discovery.accepted || []).length,
+        pending: (discovery.pending || []).length,
+        rejected: (discovery.rejected || []).length,
+        sources: (discovery.accepted || []).slice(0, 10),
+        pendingItems: (discovery.pending || []).slice(0, 10),
+        rejectedItems: (discovery.rejected || []).slice(0, 10),
         seeds: discovery.seeds,
         errors: discovery.errors,
       },
@@ -183,5 +241,36 @@ export class NLTaskService {
 
   sources(taskId) {
     return this.discoveries.listByTask(taskId)
+  }
+
+  /** 检索诊断:条件来源、查询、候选准入、访问状态、漏斗 */
+  diagnostics(taskId) {
+    const task = this.tasks.getTask(taskId)
+    if (!task) return null
+    const items = this.discoveries.listByTask(taskId)
+    const cfg = task.config || {}
+    const counts = {}
+    for (const it of items) counts[it.status || 'unknown'] = (counts[it.status || 'unknown'] || 0) + 1
+    const st = this.tasks.stats(taskId) || {}
+    return {
+      taskId,
+      conditions: cfg.conditions || { original: task.prompt, ai: null, manual: null, effective: task.intent },
+      queries: cfg.queries || [],
+      candidates: items.slice(0, 120),
+      counts,
+      funnel: {
+        candidates: items.length,
+        accepted: counts.accept || 0,
+        pending: counts.pending || 0,
+        rejected: counts.reject || 0,
+        rateLimited: counts['rate-limited'] || 0,
+        restricted: counts.restricted || 0,
+        unreachable: counts.unreachable || 0,
+        seeds: (cfg.seedUrls || []).length,
+        pagesFetched: (st.live || st.stored || {}).pagesFetched || 0,
+        imagesStored: (st.assets || {}).total || 0,
+      },
+      discoveryStats: this.discoveries.stats(taskId),
+    }
   }
 }

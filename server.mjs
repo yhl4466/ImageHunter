@@ -14,6 +14,7 @@ import { EventService } from './services/event-service.mjs'
 import { TaskService } from './services/task-service.mjs'
 import { DownloadService } from './services/download-service.mjs'
 import { createApiRouter } from './services/api-routes.mjs'
+import { closeBrowser } from './browser.mjs'
 import { Fetcher, DomainGate } from './core/fetcher.mjs'
 import { AIProviderManager } from './ai/providers.mjs'
 import { NLTaskService } from './services/nl-task-service.mjs'
@@ -60,6 +61,7 @@ const taskService = new TaskService({
 /* ---------- 3.0 服务栈:AI Provider / 来源发现 / 自然语言任务 ---------- */
 const ai = new AIProviderManager({ db, events })
 const discoveries = new DiscoveryStore(db)
+taskService.discoveries = discoveries
 const nlService = new NLTaskService({
   db, tasks: taskService, events, discoveries, providers: ai,
   searchFn: function (id, q, limit, ctx) { return searchOne(id, q, limit, ctx) },
@@ -514,6 +516,7 @@ server.listen(port, '127.0.0.1', function () {
 })
 
 async function shutdown() {
+  try { await closeBrowser() } catch { /* ignore */ }
   try { taskService.stopAll(); await taskService.close(1500) } catch (e) { /* ignore */ }
   try { events.closeAll() } catch (e) { /* ignore */ }
   try { db.close() } catch (e) { /* ignore */ }

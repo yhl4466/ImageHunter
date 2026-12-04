@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 import os from 'node:os'
 
@@ -12,7 +13,43 @@ const EDGE_CANDIDATES = [
 
 let proc = null
 let port = 0
-const PROFILE = path.join(os.tmpdir(), 'imagehunter-browser')
+let profile = null
+
+// 退出时一定要带走无头浏览器,否则会在后台留下大量无窗口 msedge 进程
+function killTree(pid) {
+  if (!pid) return
+  try {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
+    else process.kill(-pid, 'SIGKILL')
+  } catch { /* 进程可能已退出 */ }
+}
+
+function cleanup() {
+  if (proc && proc.pid) killTree(proc.pid)
+  proc = null
+  port = 0
+  if (profile) {
+    try { fs.rmSync(profile, { recursive: true, force: true }) } catch { /* 文件被占用时忽略 */ }
+    profile = null
+  }
+}
+
+process.once('exit', cleanup)
+process.once('SIGINT', function () { cleanup(); process.exit(130) })
+process.once('SIGTERM', function () { cleanup(); process.exit(143) })
+
+export async function closeBrowser() { cleanup() }
+
+function freePort() {
+  return new Promise(function (resolve, reject) {
+    const srv = net.createServer()
+    srv.on('error', reject)
+    srv.listen(0, '127.0.0.1', function () {
+      const p = srv.address().port
+      srv.close(function () { resolve(p) })
+    })
+  })
+}
 
 function findBrowser() {
   for (const p of EDGE_CANDIDATES) if (fs.existsSync(p)) return p
@@ -32,21 +69,24 @@ export async function ensureBrowser(timeoutMs) {
   }
   const exe = findBrowser()
   if (!exe) throw new Error('没找到 Edge/Chrome,无法启用浏览器通道')
-  port = 9333
-  fs.mkdirSync(PROFILE, { recursive: true })
+  cleanup()
+  port = await freePort()
+  profile = path.join(os.tmpdir(), 'imagehunter-browser-' + process.pid + '-' + port)
+  fs.mkdirSync(profile, { recursive: true })
   const headless = !process.env.IH_VISIBLE
   const args = [
     '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--disable-features=Translate,BackForwardCache',
     '--disable-blink-features=AutomationControlled',
     '--remote-debugging-port=' + port,
-    '--user-data-dir=' + PROFILE,
+    '--user-data-dir=' + profile,
     '--window-size=1280,900',
     'about:blank',
   ]
   if (headless) args.unshift('--headless=new')
   proc = spawn(exe, args, { stdio: 'ignore', detached: false })
   proc.unref && proc.unref()
+  proc.once('exit', function () { proc = null; port = 0 })
   const deadline = Date.now() + (timeoutMs || 20000)
   while (Date.now() < deadline) {
     const v = await httpJson('http://127.0.0.1:' + port + '/json/version').catch(function () { return null })

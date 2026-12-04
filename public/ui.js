@@ -420,7 +420,7 @@
 
     if (task.intent) {
       html += intentPanel(task)
-      html += '<div class="panel"><h3>来源发现 <small>自动发现的候选站点</small></h3><div id="src-box"><div class="empty">加载中…</div></div></div>'
+      html += '<div class="panel"><h3>检索诊断 <small>候选准入 / 查询 / 访问状态</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
     }
 
     html += '<div class="panel"><h3>抓取队列 <small>按优先级排序</small></h3><div id="queue-box"><div class="empty">加载中…</div></div></div>'
@@ -435,10 +435,10 @@
 
     if (task.intent) {
       try {
-        var src = await api('/api/nl/tasks/' + id + '/sources')
-        $('#src-box').innerHTML = sourcesTable(src.items)
+        var diag = await api('/api/nl/tasks/' + id + '/diagnostics')
+        $('#diag-box').innerHTML = renderDiagnostics(diag)
       } catch (err) {
-        $('#src-box').innerHTML = '<div class="empty">' + esc(err.message) + '</div>'
+        $('#diag-box').innerHTML = '<div class="empty">' + esc(err.message) + '</div>'
       }
     }
   }
@@ -460,6 +460,58 @@
       '<dt>筛选阈值</dt><dd>' + (saved.relevanceThreshold || it.relevanceThreshold || 0.35) + '</dd>' +
       '<dt>识别方式</dt><dd>' + (it.source === 'ai' ? 'AI 解析' : '规则解析') + '</dd>' +
       '</dl></div>'
+  }
+
+
+  function statusPillSource(st) {
+    var map = {
+      accept: ['ok', '接受'], pending: ['warn', '待验证'], reject: ['bad', '拒绝'],
+      'rate-limited': ['warn', '频率限制'], restricted: ['warn', '访问受限'],
+      unreachable: ['idle', '不可访问'], legacy: ['idle', '未审查'],
+    }
+    var m = map[st] || ['idle', st || '未知']
+    return '<span class="pill ' + m[0] + '">' + esc(m[1]) + '</span>'
+  }
+
+  function renderDiagnostics(d) {
+    if (!d) return '<div class="empty">没有诊断数据</div>'
+    var c = d.conditions || {}
+    var f = d.funnel || {}
+    var counts = d.counts || {}
+    var html = '<div class="cards" style="margin-bottom:3px">' +
+      stat('候选网页', fmtNum(f.candidates), '接受 ' + fmtNum(f.accepted) + ' · 待验证 ' + fmtNum(f.pending) + ' · 拒绝 ' + fmtNum(f.rejected)) +
+      stat('访问受限', fmtNum((f.rateLimited || 0) + (f.restricted || 0)), '429 ' + fmtNum(f.rateLimited) + ' · 403/robots ' + fmtNum(f.restricted)) +
+      stat('正式种子', fmtNum(f.seeds), '不可访问 ' + fmtNum(f.unreachable)) +
+      stat('入库图片', fmtNum(f.imagesStored), '抓取页面 ' + fmtNum(f.pagesFetched)) +
+      '</div>'
+
+    html += '<dl class="kv">' +
+      '<dt>原始描述</dt><dd>' + esc(c.original || '—') + '</dd>' +
+      '<dt>AI 解析主体</dt><dd>' + esc((c.ai && c.ai.subject) || '—') + '</dd>' +
+      '<dt>人工修改</dt><dd>' + (c.manual ? esc(JSON.stringify(c.manual)) : '无') + '</dd>' +
+      '<dt>最终执行条件</dt><dd class="mono">' + esc(JSON.stringify({ subject: c.effective && c.effective.subject, keywords: c.effective && c.effective.keywords, exclude: c.effective && c.effective.exclude, size: [(c.effective && c.effective.minWidth) || 0, (c.effective && c.effective.minHeight) || 0], formats: (c.effective && c.effective.formats) || [] })) + '</dd>' +
+      '</dl>'
+
+    var qs = (d.queries || []).map(function (q) {
+      return '<span class="tag" title="' + esc((q.reasons || []).join(' / ')) + '">' + esc(q.q) + ' · ' + esc(q.kind) + '</span>'
+    }).join('')
+    html += '<div style="margin:10px 0"><div class="reason">实际执行查询:</div>' + (qs || '<span class="reason">无</span>') + '</div>'
+
+    var items = d.candidates || []
+    if (!items.length) {
+      html += '<div class="empty">没有候选记录</div>'
+      return html
+    }
+    var rows = items.map(function (x) {
+      return '<tr><td>' + statusPillSource(x.status) + '</td><td class="mono">' + esc(x.domain) + '</td>' +
+        '<td>' + esc((x.title || '').slice(0, 60)) + '</td>' +
+        '<td class="mono">' + esc((x.query || '').slice(0, 28)) + '</td>' +
+        '<td>' + esc(x.engine || '') + '</td><td>' + (x.rank == null ? '—' : x.rank) + '</td>' +
+        '<td>' + (x.relevance == null ? '—' : Math.round(x.relevance * 100) + '%') + '</td>' +
+        '<td class="reason">' + esc(((x.reason && x.reason.reasons) || []).join(' / ') || (x.reason && x.reason.access) || '') + '</td></tr>'
+    }).join('')
+    html += '<table><thead><tr><th>状态</th><th>域名</th><th>标题</th><th>查询</th><th>来源</th><th>排名</th><th>相关度</th><th>依据</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    return html
   }
 
   function sourcesTable(items) {

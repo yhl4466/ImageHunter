@@ -1,0 +1,11 @@
+feat(3.2): 搜索主体锁定、来源准入审查、种子溯源与检索诊断
+
+- 查询生成:每条查询必须含主体/同义词;原始描述作为 legacy 对照查询;不再生成无主体查询
+- 来源准入:accept/pending/reject;中文主体+仅拉丁同义词最多 pending;同名物种学名拒绝;无 accept 时 422 报不足,不凑数
+- 种子溯源:query/engine/rank/title/snippet/relevance + discoveries(status/engine/query/rank/title/snippet)
+- 访问状态分离:429→rate-limited,403/robots→restricted,其他→unreachable,回写 discoveries
+- 条件四份留档:original/ai/manual/effective 写入 config,人工条件进入 intent 与抓取配置
+- AI 文本二次排序(ai/rerank.mjs):只发文本、结构校验、缺主体证据降级、失败保留规则结果
+- GET /api/nl/tasks/:id/diagnostics + 任务详情检索诊断面板
+- 修复无头浏览器固定 9333 端口/不回收导致的后台残留进程与测试卡死(动态端口/独立 profile/退出清理)
+- 数据库 v5;测试 68 项全绿;新增 3.2 文档与对照实验

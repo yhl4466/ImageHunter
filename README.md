@@ -1,8 +1,8 @@
-# ImageHunter 3.1 · 自然语言驱动的图片采集工作站
+# ImageHunter 3.2 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-58%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-68%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -122,10 +122,10 @@ storage/
   db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
 public/                    index.html 任务中心 + search.html 旧版搜索
 server.mjs                 旧接口 + 新 API 一并挂载
-tests/                     58 项 node:test
+tests/                     68 项 node:test
 ```
 
-数据库迁移 v1→v4 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
+数据库迁移 v1→v5 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
 
 ## 六、主要 API
 
@@ -162,7 +162,21 @@ GET  /api/ai/usage           调用次数与 Token 统计
 - 3.1 未实现登录会话管理(Cookie 加密、撤销、验证码暂停检测)
 - 多站并行未做大规模压测
 
-## 九、3.1 更新(相关性引擎)
+## 九、3.2 更新(搜索准确率与来源准入)
+
+针对"主体是伊蕾娜,却搜来一堆无关站点"的问题,3.2 修的是**搜索链路**,不只是评分:
+
+- **查询主体锁定**:每条查询必须含主体或其同义词;不再生成「魔女之旅」「witch」这类无主体查询;原始描述单独作为「旧版对照」查询保留。
+- **来源准入审查**:候选网页按标题/摘要/URL 证据分为 accept / pending / reject;中文主体 + 仅拉丁同义词最多到 pending;同名物种/学名直接拒绝;没有通过审查的来源时返回 422 并说明,不拿域名根 URL 凑数。
+- **种子可追溯**:每个种子带 query / engine / rank / title / snippet / 相关度 / 理由;discoveries 表保存全部候选与状态。
+- **访问状态分离**:429、403/robots、超时分别记为 rate-limited / restricted / unreachable,不混成"内容不相关"。
+- **条件四份留档**:原始描述、AI 解析、人工修改、最终执行条件都存进任务,前端「检索诊断」可逐项核对。
+- **AI 文本二次排序**:只发文本,结果强制结构校验;缺主体证据的 accept 降级为 pending;模型失败保留规则判定。
+- **检索诊断接口**:«GET /api/nl/tasks/:id/diagnostics» 展示查询、候选、准入、访问状态与漏斗。
+
+对照实验(8 条合成标注):前 5 来源精确率从 **0.60 → 1.00**,无关站点零进入种子;代价是仅拉丁标题的候选进入待验证。详见 [3.2 检索准入说明](docs/SEARCH-3.2.md) 与 [3.2 验收报告](docs/ACCEPTANCE-3.2.md)。
+
+## 十、3.1 更新(相关性引擎)
 
 3.1 不改变技术路线,重点是把"评分"从字符串计数升级为可解释的证据体系:
 
@@ -178,8 +192,10 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 详见 [相关性引擎说明](docs/RELEVANCE-3.1.md)。
 
-## 十、文档
+## 十一、文档
 
+- [检索准入(3.2)](docs/SEARCH-3.2.md)
+- [3.2 验收报告](docs/ACCEPTANCE-3.2.md)
 - [相关性引擎(3.1)](docs/RELEVANCE-3.1.md)
 - [3.1 验收报告](docs/ACCEPTANCE-3.1.md)
 - [架构与迁移](docs/ARCHITECTURE-3.0.md)
