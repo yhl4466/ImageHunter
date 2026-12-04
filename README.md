@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-57%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-58%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -122,7 +122,7 @@ storage/
   db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
 public/                    index.html 任务中心 + search.html 旧版搜索
 server.mjs                 旧接口 + 新 API 一并挂载
-tests/                     57 项 node:test
+tests/                     58 项 node:test
 ```
 
 数据库迁移 v1→v4 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
@@ -170,9 +170,9 @@ GET  /api/ai/usage           调用次数与 Token 统计
 - **字段加权**:alt/图注(1.0)> 附近文字/锚文本(0.8+)> 页面标题/H1(0.6)> 文件名(0.55)> 正文(0.3)。
 - **语义分组**:主体/属性/风格/排除 分组打分,同义词组内是"或",不再要求每个同义词都命中。
 - **可解释**:每张图返回 dimensions、evidence(哪个字段命中哪个词)、missing(缺哪些条件)。
-- **低置信**:缺图片局部文本时标记 `low-confidence»,入库待复核但不下载。
+- **低置信**:缺图片局部文本时标记 `low-confidence`,入库待复核但不下载。
 - **页面策略**:标题/H1/描述参与页面相关度;分类页即使暂时没图也会继续探索。
-- **浏览器**:按"内容稀薄 / 动态特征 / 静态 0 图"触发,每任务 `maxBrowserRenders» 上限。
+- **浏览器**:按"内容稀薄 / 动态特征 / 静态 0 图"触发,每任务 `maxBrowserRenders` 上限。
 - **预算**:达到目标有效图片数即停止,候选数量不再当作有效结果。
 - 明确未实现:**登录会话管理**(见 [3.1 验收报告](docs/ACCEPTANCE-3.1.md))。
 

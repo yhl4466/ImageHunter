@@ -106,7 +106,7 @@
 | --- | --- | --- |
 | GET | `/api/system/health` | 状态、内存、SSE 客户端、运行任务数 |
 | GET | `/api/system/stats` | 资源/任务/URL 汇总、来源站点 |
-| GET | `/api/system/config» | 旧设置 + 采集默认值 + 图源清单 |
+| GET | `/api/system/config` | 旧设置 + 采集默认值 + 图源清单 |
 
 ## 自然语言任务(3.0)
 
@@ -154,25 +154,25 @@
 }
 ```
 
-返回 `{task, intent, queries, discovery, meta, aiAvailable}»;`discovery» 含
-`queries / engines / results / sources[{domain,score,seeds}] / seeds[{url,domain}] / errors»。
-若搜索没有返回任何来源页,返回 **422**,`error.details» 里带检索式与失败信息。
+返回 `{task, intent, queries, discovery, meta, aiAvailable}`;`discovery` 含
+`queries / engines / results / sources[{domain,score,seeds}] / seeds[{url,domain}] / errors`。
+若搜索没有返回任何来源页,返回 **422**,`error.details` 里带检索式与失败信息。
 
 ### GET /api/nl/tasks/:id/sources
 
-返回该任务发现的来源:`{items:[{id,domain,url,kind,score,reason,createdAt}]}»。
+返回该任务发现的来源:`{items:[{id,domain,url,kind,score,reason,createdAt}]}`。
 
 ## AI Provider(3.0)
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/ai/status» | 当前模式(cloud/local/none)、默认 Provider、用量汇总 |
-| GET | `/api/ai/providers» | Provider 列表(不含密钥,只有 hasKey 与 keyHint) |
-| POST | `/api/ai/providers» | {name, kind:'cloud'|'local', baseUrl, model, apiKey?, timeoutMs?, temperature?, isDefault?} |
-| PATCH | `/api/ai/providers/:id» | 改配置;apiKey 传空字符串表示清除,不传表示保持不变 |
-| DELETE | `/api/ai/providers/:id» | 删除;若删的是默认,自动选一个启用的作为默认 |
-| POST | `/api/ai/providers/:id/test» | 连接测试(先探 /models,失败再试一次极小 chat) |
-| POST | `/api/ai/providers/:id/default» | 设为默认 |
-| GET | `/api/ai/usage» | {calls, okCalls, failedCalls, promptTokens, completionTokens, byProvider} |
+| GET | `/api/ai/status` | 当前模式(cloud/local/none)、默认 Provider、用量汇总 |
+| GET | `/api/ai/providers` | Provider 列表(不含密钥,只有 hasKey 与 keyHint) |
+| POST | `/api/ai/providers` | {name, kind:'cloud'|'local', baseUrl, model, apiKey?, timeoutMs?, temperature?, isDefault?} |
+| PATCH | `/api/ai/providers/:id` | 改配置;apiKey 传空字符串表示清除,不传表示保持不变 |
+| DELETE | `/api/ai/providers/:id` | 删除;若删的是默认,自动选一个启用的作为默认 |
+| POST | `/api/ai/providers/:id/test` | 连接测试(先探 /models,失败再试一次极小 chat) |
+| POST | `/api/ai/providers/:id/default` | 设为默认 |
+| GET | `/api/ai/usage` | {calls, okCalls, failedCalls, promptTokens, completionTokens, byProvider} |
 
-安全说明:API Key 用 AES-256-GCM 加密后存 SQLite,密钥在 `data/.ai-secret»(可用 `IH_SECRET_FILE» 覆盖);任何接口与日志都不返回明文。
+安全说明:API Key 用 AES-256-GCM 加密后存 SQLite,密钥在 `data/.ai-secret`(可用 `IH_SECRET_FILE` 覆盖);任何接口与日志都不返回明文。

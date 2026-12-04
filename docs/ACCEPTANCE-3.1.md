@@ -6,18 +6,18 @@
 
 | 项目 | 结果 | 依据 |
 | --- | --- | --- |
-| 自动化测试总数 | **58 通过 / 0 失败** | `npm test» |
-| 页面上下文传递 | PASS | `tests/relevance-3.1.test.mjs»:title/description/H1/正文/alt/图注/附近文字/锚文本均到达资源对象 |
+| 自动化测试总数 | **58 通过 / 0 失败** | `npm test` |
+| 页面上下文传递 | PASS | `tests/relevance-3.1.test.mjs`:title/description/H1/正文/alt/图注/附近文字/锚文本均到达资源对象 |
 | 同义词分组 | PASS | 同组任一词命中即可;与主体重复的关键词被剥离 |
 | 字段加权 | PASS | alt 命中的相关度高于仅正文命中 |
-| 低置信处理 | PASS | 缺图片局部文本 → `reviewFlag='low-confidence'»,不下载 |
+| 低置信处理 | PASS | 缺图片局部文本 → `reviewFlag='low-confidence'`,不下载 |
 | 排除词 | PASS | 任意字段命中即否决 |
 | 评分可解释 | PASS | 返回 dimensions/evidence/missing/reasons |
 | 分类页继续探索 | PASS | 无图但主题相关的分类页仍被跟进到详情页(测试) |
 | 不相关不入库 | PASS | NL e2e:被排除的狗图不入库 |
 | 目标数量停止 | PASS | 达到下载目标后任务正常停止 |
-| 候选数不触发停止 | PASS | 12 张无关候选后仍继续探索,直到拿到 2 张目标图(«tests/nl-e2e.test.mjs») |
-| 浏览器兜底 | PASS | 既有 `tests/browser.test.mjs»:静态 0 图 → 渲染后出图 |
+| 候选数不触发停止 | PASS | 12 张无关候选后仍继续探索,直到拿到 2 张目标图(«tests/nl-e2e.test.mjs`) |
+| 浏览器兜底 | PASS | 既有 `tests/browser.test.mjs`:静态 0 图 → 渲染后出图 |
 | 2.0/3.0 兼容 | PASS | 原有 49 项测试全部保留通过 |
 
 ## 二、新旧相关性对比(合成评测集)
