@@ -76,14 +76,11 @@ test('自然语言 → 来源发现 → 自动建任务 → 递归抓取 → 规
   assert.equal(final.status, 'COMPLETED', String(final.errorMessage || ''))
 
   const listed = nl.tasks.assets.list({ taskId: out.task.id, limit: 50 })
-  assert.ok(listed.total >= 4, '应发现 4 张图,实际 ' + listed.total)
-
-  const cats = listed.items.filter((a) => /cat/.test(a.imageUrl))
-  const dog = listed.items.find((a) => /dog/.test(a.imageUrl))
-  assert.ok(cats.length >= 3)
-  assert.ok(cats.every((a) => a.relevance != null && a.relevance > 0), '猫图应有相关性评分')
-  assert.ok(dog && dog.filteredReason, '狗图应被排除词过滤')
-  assert.match(dog.filteredReason, /排除词/)
+  // 默认策略:不相关的不入库(这轮的核心要求)
+  assert.equal(listed.total, 3, '只应保留通过筛选的 3 张猫图,实际 ' + listed.total)
+  assert.ok(!listed.items.some((a) => /dog/.test(a.imageUrl)), '被排除的图片不应入库')
+  assert.ok(listed.items.every((a) => !a.filteredReason), '库里不应有被过滤记录')
+  assert.ok(listed.items.every((a) => a.relevance != null && a.relevance > 0), '猫图应有相关性评分')
 
   assert.ok(downloads.every((u) => !/dog\.jpg/.test(u)), '被过滤的图片不应进入下载队列')
   assert.ok(downloads.length >= 3, '通过的图片应进入下载队列,实际 ' + downloads.length)

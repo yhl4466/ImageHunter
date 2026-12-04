@@ -61,6 +61,9 @@ export function normalizeConfig(raw, mode) {
   c.respectRobots = c.respectRobots !== false
   c.autoDownload = !!c.autoDownload
   c.useSitemap = c.useSitemap !== false
+  c.noRecurseDomains = Array.isArray(c.noRecurseDomains) ? c.noRecurseDomains.map((d) => String(d).toLowerCase()) : []
+  c.keepFiltered = !!c.keepFiltered
+  c.pageRelevanceThreshold = clamp(c.pageRelevanceThreshold == null ? 0.12 : c.pageRelevanceThreshold, 0, 1, 0.12)
   c.useProxy = !!c.useProxy
   c.useBrowserFallback = !!c.useBrowserFallback
   c.browserWaitMs = clamp(c.browserWaitMs || 2500, 500, 20000, 2500)
@@ -169,17 +172,21 @@ export class TaskService {
 
     const crawler = new Crawler({
       taskId: task.id,
-      config: Object.assign({}, cfg, { seedUrls: rows.length ? [] : (cfg.seedUrls || []) }),
+      config: Object.assign({}, cfg, {
+        seedUrls: rows.length ? [] : (cfg.seedUrls || []),
+        matchTerms: (task.intent && task.intent.matchTerms) || cfg.matchTerms || [],
+        pageRelevanceThreshold: cfg.pageRelevanceThreshold == null ? 0.12 : cfg.pageRelevanceThreshold,
+      }),
       frontier,
       fetcher: this.fetcher,
       robots: this.robots,
       onEvent: null,
       onImage: (asset) => {
-        let id = null
         let scored = null
-        try {
-          const row = Object.assign({}, asset, { taskId: task.id })
-          if (task.intent) {
+        const keepFiltered = !!(task.config && task.config.keepFiltered)
+        const row = Object.assign({}, asset, { taskId: task.id })
+        if (task.intent) {
+          try {
             const scores = (task.config && task.config.domainScores) || {}
             const domainScore = scores[asset.sourceDomain] != null
               ? scores[asset.sourceDomain]
@@ -188,6 +195,19 @@ export class TaskService {
               sourceScore: domainScore,
               threshold: (task.config && task.config.relevanceThreshold) || task.intent.relevanceThreshold,
             })
+          } catch { scored = null }
+        }
+
+        // 不相关的图片默认不落库:没有保留价值,只会污染资源库
+        if (scored && !scored.pass && !keepFiltered) {
+          this._emit('image:filtered', { taskId: task.id, url: asset.imageUrl, reason: scored.filteredReason, relevance: scored.relevance, dropped: true })
+          this._log({ taskId: task.id, url: asset.sourcePage, level: 'info', eventType: 'image:filtered', message: '丢弃不相关图片: ' + (scored.filteredReason || '') })
+          return
+        }
+
+        let id = null
+        try {
+          if (scored) {
             row.relevance = scored.relevance
             row.quality = scored.quality
             row.sourceScore = scored.sourceScore
@@ -196,10 +216,7 @@ export class TaskService {
           }
           id = this.assets.upsert(row)
         } catch { /* 单条入库失败不阻塞 */ }
-        if (scored && !scored.pass) {
-          this._emit('image:filtered', { taskId: task.id, assetId: id, url: asset.imageUrl, reason: scored.filteredReason, relevance: scored.relevance })
-          return
-        }
+
         if (this.onDownload && id && (!downloadLimit || queuedDownloads < downloadLimit)) {
           queuedDownloads += 1
           try { this.onDownload({ task, asset, id, score: scored }) } catch { /* ignore */ }

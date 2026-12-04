@@ -5,6 +5,7 @@ import { discoverLinks, isHtmlResponse } from './discovery.mjs'
 import { RobotsCache } from './robots.mjs'
 import { discoverSitemaps } from './sitemap.mjs'
 import { isThinHtml, renderHtml } from './browser-fallback.mjs'
+import { scorePageRelevance } from './relevance.mjs'
 import { normalizeUrl, hostOf, withinScope } from './url-utils.mjs'
 
 export const DEFAULT_CRAWL_CONFIG = {
@@ -25,10 +26,24 @@ export const DEFAULT_CRAWL_CONFIG = {
   useSitemap: true,
   sitemapMaxUrls: 200,
   useBrowserFallback: false,
+  // 非种子页面低于该相关度就不提取图片、不继续发现链接
+  pageRelevanceThreshold: 0.12,
+  matchTerms: [],
   browserWaitMs: 2500,
   thinMinText: 160,
   includePatterns: [],
   excludePatterns: [],
+  // 这些域名只抓种子页,不顺着链接递归(图流站会把整条照片流灌进来)
+  noRecurseDomains: [],
+}
+
+function htmlToText(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
 }
 
 function emptyStats() {
@@ -36,7 +51,7 @@ function emptyStats() {
     pagesDiscovered: 0, pagesFetched: 0, pagesFailed: 0, pagesSkippedByRobots: 0,
     imagesDiscovered: 0, imagesDuplicated: 0, imagesDownloaded: 0,
     bytes: 0, startedAt: 0, elapsedMs: 0, pagesPerSecond: 0,
-    browserRenders: 0, browserFailures: 0,
+    browserRenders: 0, browserFailures: 0, pagesSkippedIrrelevant: 0,
   }
 }
 
@@ -311,6 +326,17 @@ export class Crawler {
         return
       }
 
+      const pageText = String(htmlToText(res.text)).slice(0, 4000)
+      const pageRel = scorePageRelevance({ title: '', text: pageText, url: res.finalUrl }, this.config.matchTerms)
+      // 正文太少(可能是 JS 页)时不判定,交给浏览器兜底或正常解析
+      if ((row.depth || 0) > 0 && pageText.length > 200 && this.config.matchTerms && this.config.matchTerms.length && pageRel < (this.config.pageRelevanceThreshold || 0.12)) {
+        this.stats.pagesFetched += 1
+        this.stats.pagesSkippedIrrelevant += 1
+        try { this.onPage({ url: res.finalUrl, depth: row.depth, parentUrl: row.parentUrl, status: 200, images: 0, skipped: 'irrelevant' }) } catch { /* ignore */ }
+        this.emit('crawl:page-skipped', { url: res.finalUrl, depth: row.depth, relevance: pageRel, reason: 'irrelevant' })
+        await this.frontier.done(row.id)
+        return
+      }
       this.stats.pagesFetched += 1
       let pageHtml = res.text
       if (this.config.useBrowserFallback && isThinHtml(pageHtml, { minText: this.config.thinMinText })) {
@@ -346,8 +372,11 @@ export class Crawler {
           maxDepth: this.config.maxDepth,
           scope: { subdomains: this.config.allowSubdomains !== false },
         })
+        const noRecurse = new Set((this.config.noRecurseDomains || []).map((d) => String(d).toLowerCase()))
         for (const l of links) {
           if (!this._allowedByPatterns(l.url)) continue
+          const lh = String(hostOf(l.url) || '').toLowerCase()
+          if (noRecurse.has(lh) || [...noRecurse].some((d) => lh.endsWith('.' + d))) continue
           const add = await this.frontier.add({
             url: l.url, normalizedUrl: l.url, parentUrl: res.finalUrl,
             depth: l.depth, priority: l.priority, domain: hostOf(l.url),

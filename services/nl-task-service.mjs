@@ -29,6 +29,9 @@ export function buildCrawlConfig(intent, discovery, overrides) {
   for (const s of discovery.sources || []) domainScores[s.domain] = normalizeDomainScore(s.score)
 
   const maxImages = clamp(o.maxImages || intent.maxImages * 4, 20, 2000, 160)
+  // 图流社区站:只抓种子页,不递归(否则一个用户主页会灌进几百张无关图)
+  const STREAM = /(^|\.)(flickr\.com|pinterest\.[a-z.]+|500px\.com|behance\.net|deviantart\.com|tumblr\.com|weheartit\.com)$/i
+  const noRecurseDomains = Array.from(new Set(domains.filter((d) => STREAM.test(d))))
   return {
     seedUrls: seeds,
     allowedDomains: Array.isArray(o.allowedDomains) && o.allowedDomains.length ? o.allowedDomains : domains,
@@ -46,6 +49,9 @@ export function buildCrawlConfig(intent, discovery, overrides) {
     useSitemap: false,
     useProxy: !!o.useProxy,
     domainFailureLimit: clamp(o.domainFailureLimit, 1, 10, 2),
+    noRecurseDomains,
+    keepFiltered: !!o.keepFiltered,
+    pageRelevanceThreshold: clamp(o.pageRelevanceThreshold == null ? 0.12 : o.pageRelevanceThreshold, 0, 1, 0.12),
     minWidth: clamp(o.minWidth != null ? o.minWidth : intent.minWidth, 0, 8000, 0),
     minHeight: clamp(o.minHeight != null ? o.minHeight : intent.minHeight, 0, 8000, 0),
     formats: Array.isArray(o.formats) ? o.formats : (intent.formats || []),

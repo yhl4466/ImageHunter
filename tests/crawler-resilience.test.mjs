@@ -41,3 +41,38 @@ test('失败域名连续出错后停止探索,不影响其他来源', async () =
   assert.ok(events.some(([t, d]) => t === 'crawl:domain-dropped' && d.domain === 'localhost'), '应触发域名熔断')
   assert.ok(!events.some(([t]) => t === 'crawl:page-failed' && false))
 })
+
+test('页面相关度不足时不提取图片、不继续递归', async () => {
+  const site = http.createServer((req, res) => {
+    if (req.url === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<a href="/off-topic.html">gallery</a><img src="/cat.jpg" alt="cat photo">')
+      return
+    }
+    if (req.url === '/off-topic.html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<html><body><h1>Mountain travel guide</h1><p>' + 'Snow peaks and long roads in the mountains. '.repeat(20) + '</p><img src="/mountain.jpg" alt="mountain"></body></html>')
+      return
+    }
+    res.writeHead(404); res.end('no')
+  })
+  await new Promise((r) => site.listen(0, '127.0.0.1', r))
+  const port = site.address().port
+  const crawler = new Crawler({
+    taskId: 'page-gate',
+    fetcher: new Fetcher({ allowPrivate: true, retries: 0 }),
+    config: {
+      seedUrls: ['http://127.0.0.1:' + port + '/'],
+      allowedDomains: ['127.0.0.1'],
+      maxDepth: 2, maxPages: 6, minIntervalMs: 0, concurrency: 1, respectRobots: false,
+      matchTerms: ['cat'], pageRelevanceThreshold: 0.12, useSitemap: false,
+    },
+  })
+  const events = []
+  crawler.onEvent = (t, d) => events.push([t, d])
+  const stats = await crawler.start()
+  site.close()
+  assert.ok(stats.imagesDiscovered >= 1, '种子页的猫图应被提取')
+  assert.equal(stats.pagesSkippedIrrelevant, 1, '无关页面应被跳过')
+  assert.ok(events.some(([t]) => t === 'crawl:page-skipped'))
+})

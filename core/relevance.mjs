@@ -141,6 +141,27 @@ export function scoreAsset(asset, intent, opts) {
   }
 }
 
+/**
+ * 页面级相关性:判断"这个页面值不值得继续抓/提取图片"。
+ * 只用页面标题、正文片段、URL,不调用模型。
+ */
+export function scorePageRelevance(page, terms) {
+  const ts = (terms || []).map((t) => String(t).toLowerCase()).filter(Boolean)
+  if (!ts.length) return 1
+  const title = String((page && page.title) || '').toLowerCase()
+  const text = String((page && page.text) || '').toLowerCase()
+  const url = String((page && page.url) || '').toLowerCase()
+  let hits = 0
+  let titleHit = false
+  for (const t of ts) {
+    if (!t) continue
+    if (text.includes(t) || url.includes(t)) hits += 1
+    if (title.includes(t)) titleHit = true
+  }
+  const coverage = hits / ts.length
+  return +Math.min(1, coverage + (titleHit ? 0.25 : 0)).toFixed(3)
+}
+
 /** 面向界面的简要说明 */
 export function explainScore(score) {
   if (!score) return '未评估'
