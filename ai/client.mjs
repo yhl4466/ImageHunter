@@ -67,6 +67,12 @@ export async function chatCompletion(opts) {
         if (i < attempts - 1) { await new Promise((res) => setTimeout(res, 600 * Math.pow(2, i))); continue }
         return Object.assign(last, { latencyMs: Date.now() - t0 })
       }
+      if (r.status === 400 && payload.response_format && /response_format|json/i.test(r.text)) {
+        // 部分模型(如某些推理模型)不支持 response_format,退化为纯文本重试一次
+        delete payload.response_format
+        last = { ok: false, status: 400, error: '模型不支持 response_format,已退回纯文本模式' }
+        if (i < attempts - 1) continue
+      }
       if (r.status !== 200) {
         let msg = r.text
         try { const j = JSON.parse(r.text); msg = (j.error && (j.error.message || j.error.type)) || msg } catch { /* keep raw */ }

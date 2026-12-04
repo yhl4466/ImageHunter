@@ -146,3 +146,26 @@ test('响应校验:非法字段被丢弃', () => {
   assert.equal(v.mediaType, 'any')
   assert.equal(parseJsonLoose('prefix {"a":1} suffix').a, 1)
 })
+
+test('不支持 response_format 的模型自动退化为纯文本重试', async () => {
+  let calls = 0
+  const srv = http.createServer(async (req, res) => {
+    let body = ''
+    for await (const c of req) body += c
+    calls += 1
+    if (/"response_format"/.test(body)) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { message: 'response_format is not supported' } }))
+      return
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ choices: [{ message: { content: '{"ok":1}' } }], usage: { prompt_tokens: 1, completion_tokens: 2 } }))
+  })
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+  const { chatCompletion } = await import('../ai/client.mjs')
+  const r = await chatCompletion({ baseUrl: 'http://127.0.0.1:' + srv.address().port + '/v1', apiKey: 'k', model: 'm', json: true, retries: 2, messages: [{ role: 'user', content: 'hi' }] })
+  srv.close()
+  assert.equal(r.ok, true)
+  assert.equal(r.text, '{"ok":1}')
+  assert.equal(calls, 2)
+})
