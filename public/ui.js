@@ -72,7 +72,7 @@
   function parseHash() {
     var h = location.hash.replace(/^#\/?/, '')
     var parts = h.split('/')
-    return { page: parts[0] || 'dashboard', id: parts[1] || '' }
+    return { page: parts[0] || 'create', id: parts[1] || '' }
   }
 
   function setCrumbs(text) { $('#crumbs').textContent = text }
@@ -189,6 +189,123 @@
     return '<table><thead><tr><th>域名</th><th>页面</th><th>图片</th><th>最近抓取</th></tr></thead><tbody>' + rows + '</tbody></table>'
   }
 
+  /* ---------- 智能采集:自然语言入口 ---------- */
+  var NL_EXAMPLES = [
+    '伊蕾娜 4K 插画,只要 PNG,不要黑白的',
+    '城市夜景壁纸,高清,不要有水印的',
+    '20 张猫咪照片,排除狗',
+    '复古胶片风格的人像摄影,1920x1080',
+  ]
+
+  views.create = async function () {
+    setCrumbs('智能采集')
+    var status = null
+    try { status = await api('/api/ai/status') } catch (e) { status = null }
+    var st = (status && status.status) || {}
+    var aiLine = st.configured
+      ? 'AI 解析:<b>' + esc((st.defaultProvider && st.defaultProvider.name) || '已配置') + ' · ' + esc((st.defaultProvider && st.defaultProvider.model) || '') + '</b>'
+      : '未配置 AI,将使用<b>规则解析</b>(<a href="#/settings">去设置</a>)'
+    $('#view').innerHTML =
+      '<div class="hero"><h2>告诉我你想要什么图片</h2>' +
+      '<p>不需要输入网址。系统会解析需求 → 自动发现来源 → 递归抓取 → 规则筛选 → 下载归档。</p>' +
+      '<textarea id="nl-prompt" placeholder="例如:找 20 张伊蕾娜的 4K 插画,只要 PNG,不要黑白的"></textarea>' +
+      '<div class="chips">' + NL_EXAMPLES.map(function (e) { return '<span class="chip" data-ex="' + esc(e) + '">' + esc(e) + '</span>' }).join('') + '</div>' +
+      '<div class="row" style="margin-top:14px"><button class="primary" id="nl-parse">解析需求</button>' +
+      '<span class="mono" id="nl-ai">' + aiLine + '</span></div></div>' +
+      '<div id="nl-result"></div>'
+
+    document.querySelectorAll('.chip[data-ex]').forEach(function (el) {
+      el.onclick = function () { $('#nl-prompt').value = el.getAttribute('data-ex') }
+    })
+
+    var parse = async function () {
+      var prompt = $('#nl-prompt').value.trim()
+      if (!prompt) { toast('先描述一下想要的图片', 'bad'); return }
+      $('#nl-parse').disabled = true
+      $('#nl-result').innerHTML = '<div class="panel"><div class="empty">解析中…</div></div>'
+      try {
+        var r = await post('/api/nl/parse', { prompt: prompt })
+        renderIntentPreview(prompt, r)
+      } catch (err) {
+        $('#nl-result').innerHTML = '<div class="panel"><h3>解析失败</h3><div class="mono">' + esc(err.message) + '</div></div>'
+        $('#nl-parse').disabled = false
+      }
+    }
+    $('#nl-parse').onclick = parse
+    $('#nl-prompt').onkeydown = function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') parse() }
+  }
+
+  function renderIntentPreview(prompt, r) {
+    var it = r.intent || {}
+    var meta = r.meta || {}
+    var srcLine = meta.source === 'ai'
+      ? 'AI' + (meta.cached ? '(缓存)' : '') + ' · ' + (meta.latencyMs || 0) + 'ms'
+      : '规则解析' + (meta.warnings && meta.warnings.length ? '(AI 不可用)' : '')
+    var tags = (it.styles || []).map(function (s) { return '<span class="tag">' + esc(s) + '</span>' }).join('')
+    var qs = (r.queries || []).map(function (q) { return '<span class="tag">' + esc(q.q) + '</span>' }).join('')
+    var warns = (meta.warnings || []).map(function (w) { return '<div class="reason">⚠ ' + esc(w.message) + '</div>' }).join('')
+    var notes = (it.notes || []).map(function (n) { return '<div class="reason">⚠ ' + esc(n) + '</div>' }).join('')
+
+    var html = '<div class="panel"><h3>需求理解 <small>' + esc(srcLine) + '</small></h3>' +
+      '<div class="intent-grid">' +
+      field('主体', '<input id="nl-subject" value="' + esc(it.subject || '') + '">') +
+      field('关键词(逗号分隔)', '<input id="nl-keywords" value="' + esc((it.keywords || []).join(', ')) + '">') +
+      field('排除词(逗号分隔)', '<input id="nl-exclude" value="' + esc((it.exclude || []).join(', ')) + '">') +
+      field('数量', '<input id="nl-max" type="number" min="1" max="500" value="' + (it.maxImages || 40) + '">') +
+      field('最小宽 × 高', '<div class="row"><input id="nl-w" type="number" min="0" value="' + (it.minWidth || 0) + '" style="width:100px"> × <input id="nl-h" type="number" min="0" value="' + (it.minHeight || 0) + '" style="width:100px"></div>') +
+      field('格式(逗号分隔)', '<input id="nl-formats" value="' + esc((it.formats || []).join(', ')) + '">') +
+      field('筛选严格度 ' + (it.relevanceThreshold || 0.35), '<input id="nl-th" type="range" min="0" max="0.9" step="0.05" value="' + (it.relevanceThreshold || 0.35) + '">') +
+      field('类型', '<div>' + esc(it.mediaType || 'any') + '</div>') +
+      '</div>' +
+      '<div style="margin-top:12px">' + tags + '</div>' +
+      '<div style="margin-top:8px"><div class="reason">检索式:</div>' + qs + '</div>' +
+      notes + warns +
+      '<div class="row" style="margin-top:14px"><button class="primary" id="nl-start">发现来源并开始采集</button>' +
+      '<span class="reason">会先调用图源搜索发现候选站点,再自动建任务抓取。</span></div></div>'
+    $('#nl-result').innerHTML = html
+    $('#nl-parse').disabled = false
+
+    var th = $('#nl-th')
+    th.oninput = function () { th.parentNode.parentNode.querySelector('label').textContent = '筛选严格度 ' + th.value }
+
+    $('#nl-start').onclick = async function () {
+      var btn = $('#nl-start')
+      btn.disabled = true
+      btn.textContent = '正在发现来源…'
+      var overrides = {
+        intent: {
+          subject: $('#nl-subject').value.trim(),
+          keywords: splitList($('#nl-keywords').value),
+          exclude: splitList($('#nl-exclude').value),
+          minWidth: Number($('#nl-w').value) || 0,
+          minHeight: Number($('#nl-h').value) || 0,
+          formats: splitList($('#nl-formats').value).map(function (f) { return f.toUpperCase() }),
+          relevanceThreshold: Number(th.value) || 0.35,
+        },
+        maxImages: Number($('#nl-max').value) || 40,
+      }
+      try {
+        var out = await post('/api/nl/tasks', { prompt: prompt, overrides: overrides })
+        toast('已创建任务,正在抓取 ' + out.discovery.seeds.length + ' 个来源', 'ok')
+        location.hash = '#/tasks/' + out.task.id
+      } catch (err) {
+        toast('创建失败:' + err.message, 'bad')
+        btn.disabled = false
+        btn.textContent = '发现来源并开始采集'
+        if (err.message.indexOf('没有发现可用来源') >= 0) {
+          $('#nl-result').insertAdjacentHTML('beforeend', '<div class="panel"><div class="reason">搜索没有返回带来源页的结果。可检查网络/图源设置,或改用手动建任务粘贴已知 URL。</div></div>')
+        }
+      }
+    }
+  }
+
+  function field(label, control) {
+    return '<div class="field"><label>' + esc(label) + '</label>' + control + '</div>'
+  }
+  function splitList(s) {
+    return String(s || '').split(/[,，、\s]+/).map(function (x) { return x.trim() }).filter(Boolean)
+  }
+
   /* ---------- 新建任务 ---------- */
   var MODES = [
     { id: 'site', name: '单网站递归', desc: '从一个 URL 出发,递归发现页面与图片' },
@@ -299,6 +416,11 @@
       '</dl>'
     html += '<div class="row" style="margin-top:14px">' + taskActions(task) + '</div></div>'
 
+    if (task.intent) {
+      html += intentPanel(task)
+      html += '<div class="panel"><h3>来源发现 <small>自动发现的候选站点</small></h3><div id="src-box"><div class="empty">加载中…</div></div></div>'
+    }
+
     html += '<div class="panel"><h3>抓取队列 <small>按优先级排序</small></h3><div id="queue-box"><div class="empty">加载中…</div></div></div>'
     html += '<div class="panel"><h3>日志 <a href="#/logs/' + esc(id) + '" class="mono">查看全部 →</a></h3><div id="log-box"><div class="empty">加载中…</div></div></div>'
     $('#view').innerHTML = html
@@ -308,6 +430,43 @@
     $('#queue-box').innerHTML = queueTable(q.items)
     var logs = await api('/api/tasks/' + id + '/logs?limit=20')
     $('#log-box').innerHTML = logList(logs.items)
+
+    if (task.intent) {
+      try {
+        var src = await api('/api/nl/tasks/' + id + '/sources')
+        $('#src-box').innerHTML = sourcesTable(src.items)
+      } catch (err) {
+        $('#src-box').innerHTML = '<div class="empty">' + esc(err.message) + '</div>'
+      }
+    }
+  }
+
+  function intentPanel(task) {
+    var it = task.intent || {}
+    var saved = task.config || {}
+    var kw = (it.keywords || []).map(function (k) { return '<span class="tag">' + esc(k) + '</span>' }).join('')
+    var ex = (it.exclude || []).map(function (k) { return '<span class="tag bad">' + esc(k) + '</span>' }).join('')
+    var styles = (it.styles || []).map(function (k) { return '<span class="tag">' + esc(k) + '</span>' }).join('')
+    return '<div class="panel"><h3>需求理解 <small>评分方法:文本与元数据规则,非视觉识别</small></h3>' +
+      '<dl class="kv">' +
+      '<dt>原始描述</dt><dd>' + esc(task.prompt || '—') + '</dd>' +
+      '<dt>主体</dt><dd><b>' + esc(it.subject || '—') + '</b></dd>' +
+      '<dt>关键词</dt><dd>' + (kw || '—') + '</dd>' +
+      '<dt>排除</dt><dd>' + (ex || '—') + '</dd>' +
+      '<dt>风格/类型</dt><dd>' + (styles || '—') + ' ' + ((it.styles || []).indexOf(it.mediaType) >= 0 ? '' : esc(it.mediaType || 'any')) + '</dd>' +
+      '<dt>尺寸要求</dt><dd>' + (it.minWidth || 0) + ' × ' + (it.minHeight || 0) + ' · 格式 ' + ((it.formats || []).join(', ') || '不限') + '</dd>' +
+      '<dt>筛选阈值</dt><dd>' + (saved.relevanceThreshold || it.relevanceThreshold || 0.35) + '</dd>' +
+      '<dt>识别方式</dt><dd>' + (it.source === 'ai' ? 'AI 解析' : '规则解析') + '</dd>' +
+      '</dl></div>'
+  }
+
+  function sourcesTable(items) {
+    if (!items || !items.length) return '<div class="empty">没有来源记录</div>'
+    var rows = items.map(function (s) {
+      return '<tr><td class="mono">' + esc(s.domain) + '</td><td>' + (s.score == null ? '—' : s.score) + '</td>' +
+        '<td class="mono">' + esc(s.url || '') + '</td><td class="mono">' + fmtTime(s.createdAt) + '</td></tr>'
+    }).join('')
+    return '<table><thead><tr><th>域名</th><th>来源分</th><th>种子/页面</th><th>发现时间</th></tr></thead><tbody>' + rows + '</tbody></table>'
   }
 
   function queueTable(items) {
@@ -366,6 +525,7 @@
       '<input id="lib-q" placeholder="搜索 URL / 来源页" value="' + esc(state.filter.q) + '">' +
       '<select id="lib-task">' + opts + '</select>' +
       '<select id="lib-format"><option value="">全部格式</option><option>JPEG</option><option>PNG</option><option>WEBP</option><option>GIF</option><option>SVG</option></select>' +
+      '<select id="lib-passed"><option value="">全部结果</option><option value="passed">只看通过筛选</option><option value="filtered">只看被过滤</option></select>' +
       '<select id="lib-sort"><option value="newest">最新</option><option value="largest">体积最大</option><option value="widest">最宽</option></select>' +
       '<button id="lib-go" class="primary">筛选</button>' +
       '<span class="spacer"></span>' +
@@ -382,6 +542,9 @@
       if (q) url += '&q=' + encodeURIComponent(q)
       if (tid) url += '&taskId=' + encodeURIComponent(tid)
       if (fmt) url += '&format=' + encodeURIComponent(fmt)
+      var passed = $('#lib-passed').value
+      if (passed === 'passed') url += '&passedOnly=true'
+      if (passed === 'filtered') url += '&filteredOnly=true'
       var data = await api(url)
       if (!append) state.assets = []
       state.assets = state.assets.concat(data.items)
@@ -427,7 +590,10 @@
       '<div class="thumb">' + thumb + '</div>' +
       '<div class="meta"><label class="row"><input type="checkbox" data-id="' + esc(a.id) + '"' + (state.selected.has(a.id) ? ' checked' : '') + '> <b>' + esc((a.imageUrl || '').split('/').pop().slice(0, 32)) + '</b></label>' +
       '<span>' + esc(meta.join(' · ')) + '</span>' +
-      '<span class="mono">' + esc(a.sourceDomain || '') + '</span></div></div>'
+      '<span class="mono">' + esc(a.sourceDomain || '') + '</span>' +
+      (a.relevance != null ? '<span class="reason">相关度 ' + Math.round(a.relevance * 100) + '%</span>' : '') +
+      (a.filteredReason ? '<span class="tag bad">' + esc(a.filteredReason) + '</span>' : '') +
+      '</div></div>'
   }
 
   /* ---------- 日志 ---------- */
@@ -477,10 +643,84 @@
       '<dt>代理</dt><dd class="mono">' + esc(s.useProxy ? s.proxy : '未启用') + '</dd>' +
       '<dt>启用的图源</dt><dd class="mono">' + esc((s.engines || []).join(', ')) + '</dd>' +
       '</dl><div class="row" style="margin-top:12px"><a href="/search.html?settings=1">打开旧版设置面板 →</a></div></div>'
+    html += '<div class="panel"><h3>AI 模型 <small>云端 API / 本地模型;不配置则使用规则解析</small></h3>' +
+      '<div id="ai-status" class="reason">加载中…</div><div id="ai-list"></div>' +
+      '<div class="ai-form">' +
+      '<div class="field"><label>类型</label><select id="ai-kind"><option value="cloud">云端 API</option><option value="local">本地模型服务</option></select></div>' +
+      '<div class="field"><label>名称</label><input id="ai-name" placeholder="例如 OpenAI / Ollama"></div>' +
+      '<div class="field"><label>Base URL</label><input id="ai-base" placeholder="https://api.openai.com/v1 或 http://127.0.0.1:11434/v1"></div>' +
+      '<div class="field"><label>模型名</label><input id="ai-model" placeholder="gpt-4o-mini / qwen2.5:7b"></div>' +
+      '<div class="field"><label>API Key(仅云端)</label><input id="ai-key" type="password" placeholder="本地模型可留空"></div>' +
+      '<div class="field"><label>超时(ms)</label><input id="ai-timeout" type="number" value="30000"></div>' +
+      '</div>' +
+      '<div class="row" style="margin-top:12px"><button class="primary" id="ai-save">添加 Provider</button>' +
+      '<span class="reason" id="ai-hint">Key 加密保存在本机,不会回传到页面。</span></div></div>'
     html += '<div class="panel"><h3>健康状态</h3><div id="health-box" class="mono">加载中…</div></div>'
     $('#view').innerHTML = html
     var h = await api('/api/system/health')
     $('#health-box').textContent = JSON.stringify(h, null, 2)
+    await renderAIPanel()
+  }
+
+  async function renderAIPanel() {
+    var box = $('#ai-status')
+    if (!box) return
+    var st, list
+    try {
+      st = await api('/api/ai/status')
+      list = await api('/api/ai/providers')
+    } catch (err) {
+      box.textContent = '读取 AI 配置失败:' + err.message
+      return
+    }
+    var s = st.status || {}
+    var u = st.usage || {}
+    box.innerHTML = (s.configured
+      ? '当前模式:<b>' + (s.mode === 'local' ? '本地模型' : '云端 API') + '</b> · 默认 ' + esc((s.defaultProvider && s.defaultProvider.name) || '') + ' · ' + esc((s.defaultProvider && s.defaultProvider.model) || '')
+      : '当前<b>未配置 AI</b>,自然语言解析将使用规则模式;爬虫、筛选、下载功能不受影响。') +
+      '<br>调用 ' + fmtNum(u.calls) + ' 次 · 失败 ' + fmtNum(u.failedCalls) + ' · Token ' + fmtNum((u.promptTokens || 0) + (u.completionTokens || 0))
+
+    var rows = (list.items || []).map(function (p) {
+      var stText = p.lastStatus || (p.enabled ? '未测试' : '已停用')
+      var pillCls = /^ok/.test(stText) ? 'ok' : (/^error/.test(stText) ? 'bad' : 'idle')
+      return '<div class="ai-row"><b>' + esc(p.name) + (p.isDefault ? ' <span class="pill ok">默认</span>' : '') + '</b>' +
+        '<span class="pill ' + pillCls + '">' + esc(stText) + '</span>' +
+        '<span class="mono">' + esc(p.kind) + ' · ' + esc(p.model) + ' · ' + esc(p.baseUrl) + (p.hasKey ? ' · 已配置 Key ' + esc(p.keyHint) : '') + '</span>' +
+        '<span class="spacer"></span>' +
+        '<button data-ai-test="' + esc(p.id) + '">测试连接</button>' +
+        (p.isDefault ? '' : '<button data-ai-def="' + esc(p.id) + '">设为默认</button>') +
+        '<button class="danger" data-ai-del="' + esc(p.id) + '">删除</button></div>'
+    }).join('')
+    $('#ai-list').innerHTML = rows || '<div class="reason">还没有 Provider。填入 Base URL 与模型名即可添加;本地模型(如 Ollama)Base URL 通常是 http://127.0.0.1:11434/v1。</div>'
+
+    document.querySelectorAll('[data-ai-test]').forEach(function (el) {
+      el.onclick = async function () {
+        el.disabled = true; el.textContent = '测试中…'
+        try { var r = await post('/api/ai/providers/' + el.getAttribute('data-ai-test') + '/test'); toast(r.ok ? '连接成功' : ('连接失败:' + (r.error || '')), r.ok ? 'ok' : 'bad') } catch (e) { toast('测试失败:' + e.message, 'bad') }
+        renderAIPanel()
+      }
+    })
+    document.querySelectorAll('[data-ai-def]').forEach(function (el) {
+      el.onclick = async function () { try { await post('/api/ai/providers/' + el.getAttribute('data-ai-def') + '/default'); toast('已设为默认', 'ok') } catch (e) { toast(e.message, 'bad') } renderAIPanel() }
+    })
+    document.querySelectorAll('[data-ai-del]').forEach(function (el) {
+      el.onclick = async function () {
+        if (!confirm('删除这个 Provider?')) return
+        try { await api('/api/ai/providers/' + el.getAttribute('data-ai-del'), { method: 'DELETE' }); toast('已删除', 'ok') } catch (e) { toast(e.message, 'bad') }
+        renderAIPanel()
+      }
+    })
+    var save = $('#ai-save')
+    if (save) save.onclick = async function () {
+      var payload = {
+        kind: $('#ai-kind').value, name: $('#ai-name').value.trim(),
+        baseUrl: $('#ai-base').value.trim(), model: $('#ai-model').value.trim(),
+        apiKey: $('#ai-key').value, timeoutMs: Number($('#ai-timeout').value) || 30000,
+      }
+      if (!payload.baseUrl || !payload.model) { toast('Base URL 与模型名必填', 'bad'); return }
+      save.disabled = true
+      try { await post('/api/ai/providers', payload); toast('已添加,可点“测试连接”验证', 'ok'); $('#ai-key').value = ''; renderAIPanel() } catch (e) { toast('添加失败:' + e.message, 'bad'); save.disabled = false }
+    }
   }
 
   views.taskDetailPage = function (id) { return views.taskDetail(id) }
@@ -493,7 +733,7 @@
     es.onopen = function () { setLive(true) }
     es.onerror = function () { setLive(false) }
     es.onmessage = function () { /* 具名事件走 addEventListener */ }
-    var types = ['task:created', 'task:started', 'task:running', 'task:paused', 'task:resumed', 'task:completed', 'task:failed', 'task:cancelled', 'task:deleted', 'crawl:page-fetched', 'crawl:page-failed', 'image:discovered', 'image:downloaded', 'image:duplicate', 'crawler:stats']
+    var types = ['task:created', 'task:started', 'task:running', 'task:paused', 'task:resumed', 'task:completed', 'task:failed', 'task:cancelled', 'task:deleted', 'crawl:page-fetched', 'crawl:page-failed', 'image:discovered', 'image:downloaded', 'image:duplicate', 'image:filtered', 'crawler:stats', 'source:discovered', 'nl:task-created', 'ai:intent']
     types.forEach(function (t) {
       es.addEventListener(t, function (ev) {
         var data = {}

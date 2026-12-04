@@ -26,6 +26,8 @@ export function rowToTask(row) {
     status: row.status,
     config: parseJson(row.config, {}),
     stats: parseJson(row.stats, {}),
+    prompt: row.prompt || null,
+    intent: parseJson(row.intent, null),
     createdAt: row.created_at,
     startedAt: row.started_at,
     completedAt: row.completed_at,
@@ -37,12 +39,16 @@ export function rowToTask(row) {
 export class TaskStore {
   constructor(db) { this.db = db }
 
-  create({ name, mode, config, status }) {
+  create({ name, mode, config, status, prompt, intent }) {
     const id = 'task_' + crypto.randomUUID().slice(0, 12)
     const now = new Date().toISOString()
     this.db.prepare(
-      'INSERT INTO tasks (id, name, mode, status, config, stats, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(id, String(name || mode || '未命名任务'), String(mode || 'site'), String(status || TASK_STATUS.CREATED), JSON.stringify(config || {}), '{}', now, now)
+      'INSERT INTO tasks (id, name, mode, status, config, stats, prompt, intent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(
+      id, String(name || mode || '未命名任务'), String(mode || 'site'), String(status || TASK_STATUS.CREATED),
+      JSON.stringify(config || {}), '{}', prompt ? String(prompt).slice(0, 2000) : null,
+      intent ? JSON.stringify(intent) : null, now, now
+    )
     return this.get(id)
   }
 

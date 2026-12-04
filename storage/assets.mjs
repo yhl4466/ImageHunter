@@ -29,6 +29,11 @@ function rowToAsset(r) {
     discoveredAt: r.discovered_at,
     downloadedAt: r.downloaded_at,
     downloadStatus: r.download_status || 'none',
+    relevance: r.relevance == null ? null : Number(r.relevance),
+    quality: r.quality == null ? null : Number(r.quality),
+    sourceScore: r.source_score == null ? null : Number(r.source_score),
+    intentMatch: r.intent_match ? (() => { try { return JSON.parse(r.intent_match) } catch { return null } })() : null,
+    filteredReason: r.filtered_reason || null,
     extra,
   }
 }
@@ -47,15 +52,24 @@ export class AssetStore {
     const id = asset.id || assetId(asset.taskId, asset.imageUrl)
     this.db.prepare(
       'INSERT INTO assets (id, task_id, image_url, source_page, source_domain, width, height, format, mime_type, file_size, ' +
-      'license_status, license_evidence, discovered_at, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+      'license_status, license_evidence, discovered_at, extra, relevance, quality, source_score, intent_match, filtered_reason) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET width = COALESCE(excluded.width, assets.width), height = COALESCE(excluded.height, assets.height), ' +
-      'file_size = COALESCE(excluded.file_size, assets.file_size), mime_type = COALESCE(excluded.mime_type, assets.mime_type)'
+      'file_size = COALESCE(excluded.file_size, assets.file_size), mime_type = COALESCE(excluded.mime_type, assets.mime_type), ' +
+      'relevance = COALESCE(excluded.relevance, assets.relevance), quality = COALESCE(excluded.quality, assets.quality), ' +
+      'source_score = COALESCE(excluded.source_score, assets.source_score), intent_match = COALESCE(excluded.intent_match, assets.intent_match), ' +
+      'filtered_reason = COALESCE(excluded.filtered_reason, assets.filtered_reason)'
     ).run(
       id, asset.taskId || null, asset.imageUrl, asset.sourcePage || null, asset.sourceDomain || null,
       asset.width || null, asset.height || null, asset.format || null, asset.mimeType || null,
       asset.fileSize || null, asset.licenseStatus || 'unknown',
       JSON.stringify(asset.licenseEvidence || []), asset.discoveredAt || new Date().toISOString(),
-      JSON.stringify(asset.extra || {})
+      JSON.stringify(asset.extra || {}),
+      asset.relevance == null ? null : Number(asset.relevance),
+      asset.quality == null ? null : Number(asset.quality),
+      asset.sourceScore == null ? null : Number(asset.sourceScore),
+      asset.intentMatch ? JSON.stringify(asset.intentMatch) : null,
+      asset.filteredReason || null
     )
     return id
   }
@@ -78,6 +92,9 @@ export class AssetStore {
     if (o.downloaded === true) where.push("download_status = 'done'")
     if (o.downloaded === false) where.push("download_status <> 'done'")
     if (o.withHash === true) where.push('sha256 IS NOT NULL')
+    if (o.minRelevance) { where.push('COALESCE(relevance, 0) >= ?'); params.push(Number(o.minRelevance)) }
+    if (o.passedOnly) where.push('filtered_reason IS NULL')
+    if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
     const sql = 'SELECT * FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
       ' ORDER BY ' + (SORTABLE[o.sort] || SORTABLE.newest) + ' LIMIT ? OFFSET ?'
     params.push(Math.min(500, Number(o.limit) || 60), Math.max(0, Number(o.offset) || 0))

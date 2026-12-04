@@ -9,8 +9,9 @@ import { AssetStore } from '../storage/assets.mjs'
 import { LogStore } from '../storage/logs.mjs'
 import { SourceStore } from '../storage/sources.mjs'
 import { normalizeUrl, hostOf, withinScope } from '../core/url-utils.mjs'
+import { scoreAsset } from '../core/relevance.mjs'
 
-export const TASK_MODES = ['search', 'site', 'multi', 'monitor']
+export const TASK_MODES = ['search', 'site', 'multi', 'monitor', 'auto']
 
 function clamp(n, lo, hi, fallback) {
   const v = Number(n)
@@ -30,7 +31,7 @@ export function normalizeConfig(raw, mode) {
   c.seedUrls = Array.from(new Set(cleaned))
   c.mode = mode || c.mode || 'site'
 
-  if ((c.mode === 'site' || c.mode === 'multi' || c.mode === 'monitor') && !c.seedUrls.length) {
+  if ((c.mode === 'site' || c.mode === 'multi' || c.mode === 'monitor' || c.mode === 'auto') && !c.seedUrls.length) {
     throw new Error('至少需要一个合法的种子 URL(http/https)')
   }
   if (c.seedUrls.length > 50) throw new Error('种子 URL 最多 50 个')
@@ -92,10 +93,10 @@ export class TaskService {
     this.proxyProvider = o.proxyProvider || null
   }
 
-  createTask({ name, mode, config, autoStart }) {
+  createTask({ name, mode, config, autoStart, prompt, intent }) {
     const m = TASK_MODES.includes(mode) ? mode : 'site'
     const cfg = normalizeConfig(Object.assign({}, config, { mode: m }), m)
-    const task = this.tasks.create({ name, mode: m, config: cfg, status: TASK_STATUS.CREATED })
+    const task = this.tasks.create({ name, mode: m, config: cfg, status: TASK_STATUS.CREATED, prompt, intent })
     this._emit('task:created', { taskId: task.id, task: this.publicTask(task) })
     if (autoStart) this.start(task.id).catch(() => {})
     return this.publicTask(task)
@@ -105,7 +106,8 @@ export class TaskService {
     if (!task) return null
     return {
       id: task.id, name: task.name, mode: task.mode, status: task.status,
-      config: task.config, stats: task.stats, createdAt: task.createdAt,
+      config: task.config, stats: task.stats, prompt: task.prompt || null, intent: task.intent || null,
+      createdAt: task.createdAt,
       startedAt: task.startedAt, completedAt: task.completedAt,
       updatedAt: task.updatedAt, errorMessage: task.errorMessage,
       running: this.runners.has(task.id),
@@ -162,6 +164,8 @@ export class TaskService {
     })
     const rows = this.urls.loadByTask(task.id)
     if (rows.length) await frontier.hydrate(rows)
+    const downloadLimit = Number(cfg.downloadLimit) || 0
+    let queuedDownloads = 0
 
     const crawler = new Crawler({
       taskId: task.id,
@@ -172,11 +176,33 @@ export class TaskService {
       onEvent: null,
       onImage: (asset) => {
         let id = null
+        let scored = null
         try {
-          id = this.assets.upsert(Object.assign({}, asset, { taskId: task.id }))
+          const row = Object.assign({}, asset, { taskId: task.id })
+          if (task.intent) {
+            const scores = (task.config && task.config.domainScores) || {}
+            const domainScore = scores[asset.sourceDomain] != null
+              ? scores[asset.sourceDomain]
+              : (scores[hostOf(asset.imageUrl)] != null ? scores[hostOf(asset.imageUrl)] : undefined)
+            scored = scoreAsset(row, task.intent, {
+              sourceScore: domainScore,
+              threshold: (task.config && task.config.relevanceThreshold) || task.intent.relevanceThreshold,
+            })
+            row.relevance = scored.relevance
+            row.quality = scored.quality
+            row.sourceScore = scored.sourceScore
+            row.intentMatch = { matched: scored.matched, excluded: scored.excluded, reasons: scored.reasons, threshold: scored.threshold }
+            row.filteredReason = scored.pass ? null : scored.filteredReason
+          }
+          id = this.assets.upsert(row)
         } catch { /* 单条入库失败不阻塞 */ }
-        if (this.onDownload && id) {
-          try { this.onDownload({ task, asset, id }) } catch { /* ignore */ }
+        if (scored && !scored.pass) {
+          this._emit('image:filtered', { taskId: task.id, assetId: id, url: asset.imageUrl, reason: scored.filteredReason, relevance: scored.relevance })
+          return
+        }
+        if (this.onDownload && id && (!downloadLimit || queuedDownloads < downloadLimit)) {
+          queuedDownloads += 1
+          try { this.onDownload({ task, asset, id, score: scored }) } catch { /* ignore */ }
         }
       },
       onPage: (page) => {

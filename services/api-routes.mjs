@@ -123,6 +123,9 @@ export function createApiRouter(ctx) {
       format: u.searchParams.get('format') || undefined,
       domain: u.searchParams.get('domain') || undefined,
       downloaded: u.searchParams.get('downloaded') === null ? undefined : u.searchParams.get('downloaded') === 'true',
+      minRelevance: Number(u.searchParams.get('minRelevance')) || undefined,
+      passedOnly: u.searchParams.get('passedOnly') === 'true',
+      filteredOnly: u.searchParams.get('filteredOnly') === 'true',
       sort: u.searchParams.get('sort') || undefined,
       limit: intParam(u, 'limit', 60), offset: intParam(u, 'offset', 0),
     })
@@ -208,6 +211,78 @@ export function createApiRouter(ctx) {
     return sendOk(res, ctx.systemConfig())
   })
 
+  /* ---------- 3.0:自然语言任务 ---------- */
+
+  add('POST', /^\/api\/nl\/parse$/, async (req, res) => {
+    const body = await readJsonBody(req, 64 * 1024)
+    if (!body.prompt || !String(body.prompt).trim()) return sendErr(res, 400, 'EMPTY_PROMPT', '请描述你想要的图片')
+    const out = await ctx.nl.parse(String(body.prompt), { useAI: body.useAI !== false })
+    return sendOk(res, out)
+  })
+
+  add('POST', /^\/api\/nl\/tasks$/, async (req, res) => {
+    const body = await readJsonBody(req, 256 * 1024)
+    if (!body.prompt || !String(body.prompt).trim()) return sendErr(res, 400, 'EMPTY_PROMPT', '请描述你想要的图片')
+    const out = await ctx.nl.create({
+      prompt: String(body.prompt), overrides: body.overrides || body.config || {},
+      autoStart: body.autoStart !== false, useAI: body.useAI !== false,
+    })
+    return sendOk(res, out, 201)
+  })
+
+  add('GET', /^\/api\/nl\/tasks\/([\w-]+)\/sources$/, async (req, res, m) => {
+    if (!ctx.tasks.getTask(m[1])) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    return sendOk(res, { items: ctx.nl.sources(m[1]) })
+  })
+
+  /* ---------- 3.0:AI Provider 管理 ---------- */
+
+  add('GET', /^\/api\/ai\/status$/, async (req, res) => {
+    return sendOk(res, { status: ctx.ai.status(), usage: ctx.ai.usage() })
+  })
+
+  add('GET', /^\/api\/ai\/providers$/, async (req, res) => {
+    return sendOk(res, { items: ctx.ai.list(), status: ctx.ai.status() })
+  })
+
+  add('POST', /^\/api\/ai\/providers$/, async (req, res) => {
+    const body = await readJsonBody(req, 64 * 1024)
+    const out = ctx.ai.create({
+      name: body.name, kind: body.kind, baseUrl: body.baseUrl, model: body.model,
+      apiKey: body.apiKey, timeoutMs: body.timeoutMs, temperature: body.temperature,
+      enabled: body.enabled, isDefault: !!body.isDefault,
+    })
+    return sendOk(res, out, 201)
+  })
+
+  add('PATCH', /^\/api\/ai\/providers\/([\w-]+)$/, async (req, res, m) => {
+    const body = await readJsonBody(req, 64 * 1024)
+    const out = ctx.ai.update(m[1], body)
+    if (!out) return sendErr(res, 404, 'PROVIDER_NOT_FOUND', 'Provider 不存在')
+    return sendOk(res, out)
+  })
+
+  add('DELETE', /^\/api\/ai\/providers\/([\w-]+)$/, async (req, res, m) => {
+    const n = ctx.ai.remove(m[1])
+    if (!n) return sendErr(res, 404, 'PROVIDER_NOT_FOUND', 'Provider 不存在')
+    return sendOk(res, { deleted: true })
+  })
+
+  add('POST', /^\/api\/ai\/providers\/([\w-]+)\/test$/, async (req, res, m) => {
+    const out = await ctx.ai.test(m[1])
+    return sendOk(res, out)
+  })
+
+  add('POST', /^\/api\/ai\/providers\/([\w-]+)\/default$/, async (req, res, m) => {
+    const out = ctx.ai.setDefault(m[1])
+    if (!out) return sendErr(res, 404, 'PROVIDER_NOT_FOUND', 'Provider 不存在')
+    return sendOk(res, out)
+  })
+
+  add('GET', /^\/api\/ai\/usage$/, async (req, res) => {
+    return sendOk(res, ctx.ai.usage())
+  })
+
   return async function handle(req, res, u) {
     for (const r of routes) {
       if (r.method !== req.method) continue
@@ -218,6 +293,9 @@ export function createApiRouter(ctx) {
         return handled === undefined ? true : handled
       } catch (err) {
         const code = err && err.statusCode ? err.statusCode : 500
+        if (err && err.details) {
+          return sendJson(res, code, { ok: false, error: { code: (err.code || 'INTERNAL'), message: String(err.message || err), details: err.details } })
+        }
         return sendErr(res, code, (err && err.code) || 'INTERNAL', String(err && err.message || err))
       }
     }

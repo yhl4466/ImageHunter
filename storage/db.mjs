@@ -100,6 +100,68 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_assets_download ON assets(download_status)')
     },
   },
+  {
+    version: 3,
+    up(db) {
+      // 3.0:自然语言任务与 AI 配置
+      db.exec('ALTER TABLE tasks ADD COLUMN prompt TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN intent TEXT')
+      db.exec('ALTER TABLE assets ADD COLUMN relevance REAL')
+      db.exec('ALTER TABLE assets ADD COLUMN quality REAL')
+      db.exec('ALTER TABLE assets ADD COLUMN source_score REAL')
+      db.exec('ALTER TABLE assets ADD COLUMN intent_match TEXT')
+      db.exec('ALTER TABLE assets ADD COLUMN filtered_reason TEXT')
+      db.exec('CREATE TABLE ai_providers (\n' +
+        '  id TEXT PRIMARY KEY,\n' +
+        '  name TEXT NOT NULL,\n' +
+        "  kind TEXT NOT NULL DEFAULT 'cloud',\n" +
+        '  base_url TEXT NOT NULL,\n' +
+        '  model TEXT NOT NULL,\n' +
+        '  api_key_enc TEXT,\n' +
+        '  enabled INTEGER NOT NULL DEFAULT 1,\n' +
+        '  is_default INTEGER NOT NULL DEFAULT 0,\n' +
+        '  temperature REAL NOT NULL DEFAULT 0.2,\n' +
+        '  timeout_ms INTEGER NOT NULL DEFAULT 30000,\n' +
+        '  last_status TEXT,\n' +
+        '  last_checked_at TEXT,\n' +
+        "  meta TEXT NOT NULL DEFAULT '{}',\n" +
+        '  created_at TEXT NOT NULL,\n' +
+        '  updated_at TEXT NOT NULL\n' +
+        ')')
+      db.exec('CREATE TABLE ai_usage (\n' +
+        '  id INTEGER PRIMARY KEY AUTOINCREMENT,\n' +
+        '  provider_id TEXT,\n' +
+        '  purpose TEXT,\n' +
+        '  ok INTEGER NOT NULL DEFAULT 1,\n' +
+        '  prompt_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  completion_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  latency_ms INTEGER NOT NULL DEFAULT 0,\n' +
+        '  error TEXT,\n' +
+        '  created_at TEXT NOT NULL\n' +
+        ')')
+      db.exec('CREATE TABLE ai_cache (\n' +
+        '  key TEXT PRIMARY KEY,\n' +
+        '  value TEXT NOT NULL,\n' +
+        '  created_at TEXT NOT NULL,\n' +
+        '  expires_at INTEGER NOT NULL DEFAULT 0\n' +
+        ')')
+      db.exec('CREATE TABLE discoveries (\n' +
+        '  id TEXT PRIMARY KEY,\n' +
+        '  task_id TEXT,\n' +
+        '  prompt TEXT,\n' +
+        '  domain TEXT NOT NULL,\n' +
+        '  url TEXT,\n' +
+        "  kind TEXT NOT NULL DEFAULT 'search',\n" +
+        '  score REAL NOT NULL DEFAULT 0,\n' +
+        "  reason TEXT NOT NULL DEFAULT '{}',\n" +
+        '  created_at TEXT NOT NULL,\n' +
+        '  FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE\n' +
+        ')')
+      db.exec('CREATE INDEX idx_discoveries_task ON discoveries(task_id)')
+      db.exec('CREATE INDEX idx_assets_relevance ON assets(relevance)')
+      db.exec('CREATE INDEX idx_ai_usage_time ON ai_usage(created_at)')
+    },
+  },
 ]
 
 export function currentVersion(db) {

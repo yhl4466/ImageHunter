@@ -1,169 +1,170 @@
-# ImageHunter 2.0 · 自主图片采集工作站
+# ImageHunter 3.0 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-37%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-46%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
-  <a href="https://sharp.pixelplumbing.com/"><img alt="sharp" src="https://img.shields.io/badge/image%20inspector-sharp-99CC00"></a>
+  <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
   <a href="https://github.com/yhl4466/ImageHunter/commits/main"><img alt="last commit" src="https://img.shields.io/github/last-commit/yhl4466/ImageHunter"></a>
 </p>
 
-从"多源图片搜索器"升级为**主动探索公开网页、递归发现图片、分析资源、管理采集任务**的图片采集系统。
-保留原有 19 个图源搜索与下载能力,新增真正的爬虫内核、SQLite 持久化、任务生命周期与任务中心界面。
+用一句话描述你想要的图片,系统自己想办法找到它:
 
-## 一、它现在能做什么
+**自然语言需求 → AI/规则理解 → 自动发现来源 → 递归爬取 → 规则筛选 → 下载归档**
+
+AI 只负责理解意图与生成搜索策略;真正的抓取、解析、筛选、下载仍然由传统爬虫内核完成。
+原有的多源搜索、手动 URL 采集、任务管理、SSE 实时更新全部保留。
+
+## 一、3.0 新增能力
 
 | 能力 | 说明 |
 | --- | --- |
-| 多源图片搜索 | 原 19 个图源(Bing / Wikimedia / Openverse / DuckDuckGo / ArtStation / 360 / Wallhaven / Unsplash / Pexels / Flickr / Pixabay / 多家博物馆 API / SearXNG …),SSE 流式返回 |
-| 单站递归爬取 | 输入一个 URL,自动解析 HTML、发现内链、按深度/域名/优先级递归抓取,直到达到上限或队列排空 |
-| 多站探索 | 多个种子 URL 各自独立队列并行,互不干扰 |
-| 持续监控 | monitor 模式任务按 interval 到期自动增量重跑(已抓页面重新检查,已存图片不重复下载) |
-| URL Frontier | 待抓 / 进行中 / 完成 / 失败 / 延迟重试 / 被过滤 六态,SQLite 持久化,重启自动恢复 |
-| 页面抓取 | HTTP 抓取为默认;超时、重定向复检、gzip/br 解压、GBK 等编码、响应体上限、指数退避、每域名并发与间隔 |
-| 浏览器渲染兜底 | HTTP 拿到的内容"稀薄"(几乎没有正文与图片)时,用本机 Edge/Chrome(CDP)渲染后再解析,可识别 JS 动态插入的图片与链接 |
-| 代理通道 | 任务级开关:可走旧版设置里的 HTTP 代理(CONNECT 隧道),代理故障自动回退直连 |
-| robots.txt | 解析 User-agent / Disallow / Allow / Crawl-delay,默认遵守;并支持 Sitemap 发现 |
-| 图片提取 | img / srcset / picture / data-* 懒加载 / poster / og:image / twitter:image / JSON-LD / CSS background-image |
-| 图片分析 | SHA-256、格式、宽高、体积、动图帧数、EXIF 是否存在、pHash 感知哈希(sharp) |
-| 去重 | SHA-256 精确去重 + pHash 相似检索(汉明距离) |
-| 质量筛选 | 最低分辨率、最大/最小体积、允许格式、是否保留动图,下载时自动过滤 |
-| 资源库 | 筛选、搜索、缩略图、批量下载、批量删除、来源追溯 |
-| 任务中心 | 总览 / 新建任务 / 任务管理 / 网页探索 / 图片库 / 日志 / 设置 + SSE 实时刷新 |
-| 安全 | SSRF 防护(含 DNS 重绑定、重定向复检、IPv4-mapped IPv6)、响应体上限、路径穿越防护、SVG 默认拒存、授权状态不虚标 |
+| 自然语言任务 | 打开首页直接写"找 20 张伊蕾娜的 4K 插画,只要 PNG,不要黑白的",系统自动完成后续步骤 |
+| 需求结构化 | 主体、关键词、排除词、数量、分辨率、格式、风格、语言、时间、地点、筛选严格度 |
+| 查询扩展 | 中英同义词、多语言检索式、组合查询(如"魔女"→ witch/anime) |
+| 自动来源发现 | 复用 19 个图源搜索,按域名聚合打分,把"图片结果对应的来源页"整理成种子 URL,自动建任务 |
+| 规则相关性筛选 | 文本 + 元数据五维评分(相关性/质量/来源/完备度/授权),带可解释理由,不使用视觉 AI |
+| AI Provider 抽象 | 云端 API / 本地模型 / 无 AI 三种模式,OpenAI 兼容接口,可切换、可测试、可统计用量 |
+| 任务阶段可视化 | 需求理解、来源列表、爬取进度、筛选结果、下载状态都在任务详情页 |
+| 手动模式保留 | 原"手动建任务"(URL + 参数)与旧版多源搜索(/search.html)不受影响 |
 
 ## 二、快速开始
 
 要求:Node.js ≥ 22.5(Node 24 已验证)。
 
 ```bash
-npm install          # 仅安装 sharp(图片分析);缺失时系统自动降级
-npm start            # 或 node server.mjs
-# 打开 http://127.0.0.1:8787          → 任务中心
-#      http://127.0.0.1:8787/search.html → 旧版多源搜索
+npm install
+npm start          # http://127.0.0.1:8787
 ```
+
+打开后默认进入 **智能采集** 页:输入一句需求 → 解析需求 → 发现来源并开始采集。
+
+- 不配置 AI 也能用:自动降级为规则解析(能力边界见下文)
+- 配置 AI:设置页 → AI 模型 → 填 Base URL / 模型名 / API Key → 测试连接
 
 环境变量:
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `PORT» | 8787 | 监听端口(仅绑定 127.0.0.1) |
-| `IH_DB» | `data/imagehunter.db» | SQLite 数据库路径 |
-| `IH_ALLOW_PRIVATE» | 不设置 | **仅供自动化测试**,允许抓取 127.0.0.1;生产不要开启 |
+| `PORT` | 8787 | 监听端口(仅 127.0.0.1) |
+| `IH_DB` | `data/imagehunter.db` | SQLite 路径 |
+| `IH_SECRET_FILE` | `data/.ai-secret` | API Key 加密密钥文件 |
+| `IH_ALLOW_PRIVATE` | 不设置 | 仅测试用:允许抓 127.0.0.1 |
 
-运行测试:
+测试:
 
 ```bash
-npm test             # node --test "tests/*.test.mjs"  —— 37 项
+npm test           # node --test "tests/*.test.mjs"  —— 46 项
 ```
 
-## 三、四种工作模式
+## 三、三种 AI 运行模式
 
-1. **多源搜索**(旧版页面 `/search.html»):输入关键词,同时查询多个图源,按授权策略过滤后流式展示,可单张/批量下载。
-2. **单网站递归**:任务中心 → 新建任务 → 填入 `https://site/gallery/» → 设置深度/页面数/并发 → 创建启动。
-3. **多网站探索**:同上,种子 URL 每行一个;每个站点独立域名预算与队列。
-4. **持续监控**:模式选"持续监控",在任务配置里给 `monitorIntervalMs»(最小 5 分钟),到期自动增量重跑。
+### 3.1 云端 API(推荐)
 
-## 四、界面预览
+- 任意兼容 OpenAI Chat Completions 的服务:官方、聚合网关、自建代理均可
+- Base URL 例:`https://api.openai.com/v1`、`https://your-gateway/v1`
+- Key 使用 AES-256-GCM 加密后写库,接口只返回 `hasKey` 与末四位
+- 支持连接测试(`/models` 探活,失败再退化为一句话 chat)
+- 超时、重试、错误分类统一处理,失败自动降级到规则解析
 
-| 总览 | 新建任务 |
-| --- | --- |
-| ![总览](screenshots/ui-dashboard.png) | ![新建任务](screenshots/ui-new.png) |
-| **任务详情** | **图片库** |
-| ![任务详情](screenshots/ui-task-detail.png) | ![图片库](screenshots/ui-library.png) |
+### 3.2 本地模型
+
+- 选择"本地模型服务",Base URL 填本地推理接口,例如 Ollama:`http://127.0.0.1:11434/v1`
+- Key 可留空
+- 服务未启动 / 模型名错误时,连接测试会给出明确错误,解析自动降级为规则模式
+- 不绑定任何推理框架,只要兼容 OpenAI 接口即可
+
+### 3.3 无 AI 模式
+
+- 未配置任何 Provider 即进入该模式
+- 规则解析可识别:主体、数量(`20 张/5 pics`)、分辨率(`4K/1920x1080`)、格式(`PNG/JPEG`)、排除词(`不要/排除`)、风格(`壁纸/插画/摄影/图标…`)、语言、年份
+- 仍然使用同义词扩展与多语言匹配,常见中英需求可用
+- 限制:复杂长句、隐含风格、跨语言长尾词的理解不如 AI;矛盾条件只能做基础检测
+
+## 四、完整链路
+
+```
+用户描述
+  → IntentService:AI 解析(可用时) / 规则解析 → 结构化 intent(+ 同义词匹配词)
+  → QueryExpander:主体/关键词/同义词/风格组合 → 3~6 条检索式
+  → SourceFinder:多图源搜索 → 按域名聚合打分 → 取出"来源页"作为种子
+  → NLTaskService:生成 auto 模式任务(域名白名单、预算、尺寸/格式、下载上限)
+  → Crawler:递归抓取(robots/Sitemap/深度/并发/重试,复用 2.0 内核)
+  → Relevance:文本+元数据评分 → 通过者进入下载队列,其余入库并记录过滤原因
+  → DownloadService:SHA-256/pHash 去重、真实类型校验、质量筛选、落盘
+```
+
+解释性:每张图片保存 `relevance / quality / source_score / intent_match / filtered_reason`,
+界面展示"相关度 xx% · 命中关键词 … · 排除词 …",不会把规则分说成视觉识别概率。
 
 ## 五、架构
 
 ```
-core/                 爬虫内核(零依赖)
-  url-utils.mjs       URL 规范化 / 作用域 / 图片判定
-  ssrf.mjs            SSRF 防护 + DNS 连接期锁定
-  fetcher.mjs         HTTP 抓取(重定向复检、限流、重试、编码、压缩、代理通道)
-  robots.mjs          robots.txt 解析与缓存
-  parser.mjs          容错 HTML 解析(图片/链接/元数据/CSS/JSON-LD)
-  image-extractor.mjs 图片候选 → 标准资源对象
-  discovery.mjs       链接发现与优先级
-  sitemap.mjs         robots/Sitemap 发现
-  browser-fallback.mjs 内容稀薄时用无头浏览器渲染
-  frontier.mjs        URL 队列(可注入持久化)
-  crawler.mjs         递归抓取调度器(暂停/恢复/取消/统计)
-  inspector.mjs       SHA-256 / 尺寸 / 格式 / pHash
-  downloader.mjs      安全下载(真实类型校验、路径穿越防护)
-storage/              SQLite(自动初始化 + 版本迁移)
-  db.mjs  tasks.mjs  urls.mjs  assets.mjs  logs.mjs  sources.mjs
+ai/                        3.0 新增
+  client.mjs               OpenAI 兼容客户端(超时/重试/JSON/用量)
+  providers.mjs            Provider 管理:默认选择、缓存、用量、连接测试
+  intent-rules.mjs         无 AI 规则解析
+  intent.mjs               AI 解析 + 结构化校验 + 与规则结果合并
+  expand.mjs               同义词/多语言查询扩展、评分词表
+discovery/
+  source-finder.mjs        图源搜索 → 候选来源聚合打分 → 种子 URL
+core/                      2.0 内核(复用)
+  crawler.mjs fetcher.mjs frontier.mjs parser.mjs ssrf.mjs robots.mjs
+  relevance.mjs            3.0 新增:五维规则评分
 services/
-  event-service.mjs   SSE 事件中心(断线补发)
-  task-service.mjs    任务生命周期 + 恢复 + 监控调度
-  download-service.mjs 批量下载 + 质量筛选 + 去重
-  api-routes.mjs      新 API 路由
-public/               前端(无构建):index.html 任务中心 + search.html 旧版搜索
-server.mjs            旧接口原样保留 + 挂载新 API
-tests/                node:test 用例(37 项)
+  nl-task-service.mjs      3.0 新增:自然语言 → 任务编排
+  task-service.mjs         任务生命周期、评分钩子、下载闸门
+  download-service.mjs api-routes.mjs event-service.mjs
+storage/
+  ai.mjs secret.mjs        3.0 新增:Provider 配置(加密)、用量、缓存
+  discoveries.mjs          3.0 新增:来源发现记录
+  db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
+public/                    index.html 任务中心 + search.html 旧版搜索
+server.mjs                 旧接口 + 新 API 一并挂载
+tests/                     46 项 node:test
 ```
+
+数据库迁移 v1→v3 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md))。
 
 ## 六、主要 API
 
-新接口统一返回 `{ ok:true, data }» 或 `{ ok:false, error:{code,message} }»。完整说明见 [docs/API.md](docs/API.md)。
+统一响应 `{ ok:true, data }` / `{ ok:false, error }`;完整说明见 [docs/API.md](docs/API.md)。
 
 ```
-POST   /api/tasks                     创建任务 {name,mode,config,autoStart}
-GET    /api/tasks                     任务列表
-GET    /api/tasks/:id                 任务详情(含实时统计)
-POST   /api/tasks/:id/start|pause|resume|cancel|retry
-DELETE /api/tasks/:id
-GET    /api/tasks/:id/stats           队列/资源/实时快照
-GET    /api/tasks/:id/queue|pages|logs|tree
-GET    /api/assets                    资源库(筛选/搜索/排序/分页)
-GET    /api/assets/:id|:id/thumb|:id/file
-DELETE /api/assets/:id
-POST   /api/assets/batch-download     {ids:[]} 或 {taskId,limit}
-GET    /api/events?taskId=            SSE 事件流
-GET    /api/system/health|stats|config
+POST /api/nl/parse           需求 → 结构化 intent + 检索式(预览,不建任务)
+POST /api/nl/tasks           需求 → 发现来源 → 建任务 → 开始采集
+GET  /api/nl/tasks/:id/sources  某任务发现的来源列表
+GET  /api/ai/status          当前模式与用量
+GET  /api/ai/providers        Provider 列表(不含密钥)
+POST /api/ai/providers        新增 Provider
+PATCH/DELETE /api/ai/providers/:id
+POST /api/ai/providers/:id/test|default
+GET  /api/ai/usage           调用次数与 Token 统计
 ```
 
-旧接口(保持不变):`/api/config»、`/api/search»、`/api/search/stream»、`/api/thumb»、`/api/download»、`/api/reveal»。
+2.0 的 `/api/tasks`、`/api/assets`、`/api/events`、`/api/system/*` 与旧接口 `/api/search*`、`/api/thumb`、`/api/download`、`/api/reveal`、`/api/config` 均保持不变。
 
-## 七、数据保存位置
+## 七、数据与安全
 
-| 内容 | 位置 |
-| --- | --- |
-| 数据库 | `data/imagehunter.db»(WAL,自动迁移) |
-| 采集下载 | `downloads/crawl/<taskId>/» |
-| 搜索下载 | `downloads/<关键词>/ + index.json»(旧版行为不变) |
-| 设置 | `settings.json» |
+- 数据库:`data/imagehunter.db`;下载:`downloads/crawl/<taskId>/`
+- API Key:AES-256-GCM 加密(密钥在 `data/.ai-secret`),接口与日志都不输出明文
+- SSRF:内网/保留地址、IPv4-mapped IPv6、NAT64、重定向逐跳复检、DNS 连接期锁定
+- 网页内容不被当作指令:只有用户输入会进入模型提示;抓到的网页文本只做本地关键词匹配
+- 授权状态默认 unknown,不把搜索引擎筛选当作已核实许可;不绕过登录/验证码/付费墙
 
-图片文件与数据库分离:库里只存路径与元数据。
+## 八、已知限制
 
-## 八、安全说明
+- 云端/本地模式已用本地模拟的 OpenAI 兼容服务验证;真实第三方 API 需你填自己的 Key 后自测
+- 来源发现依赖图源搜索:站点限流(如 Wikimedia 429)或反爬会导致部分来源失败,任务会继续其余来源
+- 评分是文本+元数据规则,同义词覆盖有限;复杂语义(如"孤独感")识别较弱
+- 监控调度为 30 秒轮询;浏览器渲染兜底按"内容稀薄"触发
+- 多站并行未做大规模压测
 
-- 只允许 http/https;拒绝 localhost、内网段、链路本地、组播、IPv4-mapped IPv6、NAT64 内嵌地址。
-- DNS 解析结果在**连接时**再次校验(lookup 锁定),避免 DNS 重绑定;每次重定向重新校验目标;代理模式下同样先校验目标地址。
-- 响应体有上限,解压后另有上限,防压缩炸弹。
-- 下载内容按文件头判断真实类型,不以 Content-Type 为准;文件名做路径穿越防护;SVG 默认不落盘。
-- 授权状态默认 `unknown»,不把搜索引擎的筛选条件当成已核实许可;来源页与发现时间可追溯。
-- 不实现登录绕过、验证码破解、付费墙绕过。
+## 九、文档
 
-## 九、已知限制
-
-- 浏览器渲染按"内容稀薄"触发,不保证覆盖所有 JS 站点(例如需要登录或复杂交互的页面)。
-- pHash 依赖 sharp;未安装时降级为 SHA-256 去重 + 基础尺寸嗅探。
-- 监控调度基于轮询(30 秒检查一次),不是精确 cron。
-- 跨域抓取默认关闭,只在显式允许的域名内探索。
-- 代理是任务级开关,不会自动对所有任务生效。
-
-## 十、常见问题
-
-**抓不到图片?** 先看任务日志:可能是 JS 渲染站点(打开"JS 渲染兜底")、robots 禁止、或超出 maxPages。
-
-**任务一直"待抓"?** 检查域名是否在允许列表、robots 是否禁止、以及是否达到 maxPages。
-
-**重启后任务没继续?** 服务启动会自动恢复 RUNNING/QUEUED 任务,PAUSED 任务保持暂停;崩溃遗留的 running URL 会退回 pending。
-
-**代理怎么用?** 旧版设置里填好代理地址;新建任务时"网络通道"选"走代理",该任务才走代理,失败会自动回退直连。
-
-## 十一、文档
-
+- [架构与迁移](docs/ARCHITECTURE-3.0.md)
+- [验收报告(3.0)](docs/ACCEPTANCE-3.0.md)
 - [API 说明](docs/API.md)
-- [验收报告](docs/ACCEPTANCE.md)
-- [Phase 0 审查与实施计划](docs/REVIEW-AND-PLAN.md)
+- [2.0 验收报告](docs/ACCEPTANCE.md)
+- [Phase 0 审查(2.0)](docs/REVIEW-AND-PLAN.md)

@@ -15,6 +15,9 @@ import { TaskService } from './services/task-service.mjs'
 import { DownloadService } from './services/download-service.mjs'
 import { createApiRouter } from './services/api-routes.mjs'
 import { Fetcher, DomainGate } from './core/fetcher.mjs'
+import { AIProviderManager } from './ai/providers.mjs'
+import { NLTaskService } from './services/nl-task-service.mjs'
+import { DiscoveryStore } from './storage/discoveries.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = path.join(ROOT, 'public')
@@ -54,6 +57,15 @@ const taskService = new TaskService({
   db, events, fetcher: crawlFetcher,
   proxyProvider: function () { return { useProxy: !!settings.useProxy, proxy: settings.proxy } },
 })
+/* ---------- 3.0 服务栈:AI Provider / 来源发现 / 自然语言任务 ---------- */
+const ai = new AIProviderManager({ db, events })
+const discoveries = new DiscoveryStore(db)
+const nlService = new NLTaskService({
+  db, tasks: taskService, events, discoveries, providers: ai,
+  searchFn: function (id, q, limit, ctx) { return searchOne(id, q, limit, ctx) },
+  ctxProvider: function () { return ctxNow() },
+  enginesProvider: function () { return activeEngines() },
+})
 const downloadService = new DownloadService({
   assets: taskService.assets,
   fetcher: crawlFetcher,
@@ -73,6 +85,8 @@ const api = createApiRouter({
   dbPath: DB_FILE,
   events,
   tasks: taskService,
+  nl: nlService,
+  ai: ai,
   thumb: async function (imageUrl, page) { return await fetchImage(imageUrl, page) },
   readLocal: function (p) {
     const root = downloadRoot()
@@ -476,7 +490,7 @@ const server = http.createServer(async function (req, res) {
 
 const port = Number(process.env.PORT || 8787)
 server.listen(port, '127.0.0.1', function () {
-  console.log('ImageHunter 2.0 at http://127.0.0.1:' + port)
+  console.log('ImageHunter 3.0 at http://127.0.0.1:' + port)
   console.log('数据库: ' + DB_FILE)
   console.log('下载目录: ' + downloadRoot())
   console.log('引擎: ' + Object.keys(ENGINES).join(',') + ' | 代理: ' + (settings.useProxy ? settings.proxy : '关闭'))
