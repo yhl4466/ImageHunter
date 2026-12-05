@@ -77,7 +77,16 @@ export class AIProviderManager {
     if (o.cacheKey) {
       const hit = this.store.cacheGet(o.cacheKey)
       // 缓存命中不是一次新的 API 请求:不记 usage,只回传标记与 0 token
-      if (hit && hit.ok) return { ok: true, text: hit.text, usage: { promptTokens: 0, completionTokens: 0 }, latencyMs: 0, fromCache: true, provider: this.status().defaultProvider }
+      if (hit && hit.ok) {
+        const p = this.status().defaultProvider
+        // 缓存命中单独记账:不是一次真实 API 请求,tokens 记 0
+        this.store.recordUsage({
+          providerId: p && p.id, purpose: o.purpose || 'chat', ok: true,
+          promptTokens: 0, completionTokens: 0, latencyMs: 0, cached: true,
+          taskId: o.taskId || null, stage: o.stage || null, round: o.round == null ? null : o.round, runId: o.runId || null,
+        })
+        return { ok: true, text: hit.text, usage: { promptTokens: 0, completionTokens: 0 }, latencyMs: 0, fromCache: true, provider: p }
+      }
     }
     const provider = this._pick(o.providerId)
     if (!provider) {
@@ -94,9 +103,11 @@ export class AIProviderManager {
       completionTokens: r.usage ? r.usage.completionTokens : 0,
       latencyMs: r.latencyMs || 0, error: r.error || null,
       taskId: o.taskId || null, stage: o.stage || null, round: o.round == null ? null : o.round, cached: false,
+      runId: o.runId || null,
     })
     const out = {
       ok: r.ok,
+      code: r.ok ? null : (r.code || 'AI_CALL_FAILED'),
       text: r.text || '',
       usage: r.usage || { promptTokens: 0, completionTokens: 0 },
       latencyMs: r.latencyMs || 0,

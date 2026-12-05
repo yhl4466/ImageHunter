@@ -11,6 +11,7 @@ import { parseGroups, buildQuery, applyMatch } from './query.mjs'
 import { TIER, isFree } from './license.mjs'
 import { openDb } from './storage/db.mjs'
 import { EventService } from './services/event-service.mjs'
+import { ActivityStore } from './storage/activity.mjs'
 import { TaskService } from './services/task-service.mjs'
 import { DownloadService } from './services/download-service.mjs'
 import { createApiRouter } from './services/api-routes.mjs'
@@ -51,7 +52,8 @@ let settings = loadSettings()
 /* ---------- 2.0 服务栈:数据库 / 任务 / 事件 / 下载 ---------- */
 const DB_FILE = process.env.IH_DB || path.join(ROOT, 'data', 'imagehunter.db')
 const db = openDb(DB_FILE)
-const events = new EventService()
+const activities = new ActivityStore(db)
+const events = new EventService({ store: activities })
 // IH_ALLOW_PRIVATE 仅供本地自动化测试(端到端测试需要抓 127.0.0.1 的夹具站点)
 const crawlFetcher = new Fetcher({ gate: new DomainGate({ concurrency: 4, minIntervalMs: 500 }), allowPrivate: process.env.IH_ALLOW_PRIVATE === '1' })
 const taskService = new TaskService({
@@ -68,12 +70,17 @@ const nlService = new NLTaskService({
   ctxProvider: function () { return ctxNow() },
   enginesProvider: function () { return activeEngines() },
 })
+taskService.externalWorker = function (id) { return !!(nlService && (nlService.isWorking(id) || nlService.hasControl(id))) }
 const downloadService = new DownloadService({
   assets: taskService.assets,
   fetcher: crawlFetcher,
   events,
+  tasks: taskService,
   root: function () { return path.join(downloadRoot(), 'crawl') },
 })
+taskService.downloadStats = function (id) { return downloadService.stats(id) }
+taskService.downloadCancel = function (id) { return downloadService.cancelTask(id) }
+downloadService.onIdle = function (taskId) { try { taskService.finalizeDownloads(taskId) } catch { /* ignore */ } }
 taskService.onDownload = function (payload) {
   if (!payload || !payload.task || !payload.task.config || !payload.task.config.autoDownload) return
   const c = payload.task.config
@@ -87,6 +94,7 @@ const VERSION = PKG.version || 'dev'
 const api = createApiRouter({
   db,
   version: VERSION,
+  activities,
   dbPath: DB_FILE,
   events,
   tasks: taskService,
@@ -511,12 +519,13 @@ server.listen(port, '127.0.0.1', function () {
   console.log('引擎: ' + Object.keys(ENGINES).join(',') + ' | 代理: ' + (settings.useProxy ? settings.proxy : '关闭'))
   taskService.startScheduler(30000)
   taskService.recoverOnBoot().then(function (r) {
-    if (r.resumed.length || r.paused.length) console.log('恢复任务:', JSON.stringify(r))
+    if (r.resumed.length || r.paused.length || r.interrupted.length) console.log('恢复任务:', JSON.stringify(r))
   }).catch(function (e) { console.error('恢复任务失败:', e.message) })
 })
 
 async function shutdown() {
   try { await closeBrowser() } catch { /* ignore */ }
+  try { taskService.markInterrupted('服务关闭') } catch (e) { /* ignore */ }
   try { taskService.stopAll(); await taskService.close(1500) } catch (e) { /* ignore */ }
   try { events.closeAll() } catch (e) { /* ignore */ }
   try { db.close() } catch (e) { /* ignore */ }

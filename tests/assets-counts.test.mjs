@@ -15,7 +15,7 @@ test('statusCounts:通过/待复核/被过滤分开统计', () => {
   assert.equal(c.total, 3)
   assert.equal(c.passed, 1)
   assert.equal(c.review, 1)
-  assert.equal(c.filtered, 2)
+  assert.equal(c.filtered, 1, '待复核与被过滤是两层,不能重复计数')
   assert.equal(store.list({ taskId: 't1', passedOnly: true }).total, 1)
   db.close()
 })

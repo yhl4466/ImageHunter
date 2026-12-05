@@ -9,9 +9,10 @@ export const TASK_STATUS = {
   COMPLETED: 'COMPLETED',
   FAILED: 'FAILED',
   CANCELLED: 'CANCELLED',
+  INTERRUPTED: 'INTERRUPTED',
 }
 
-const ACTIVE = new Set([TASK_STATUS.RUNNING, TASK_STATUS.PAUSED, TASK_STATUS.RESUMING, TASK_STATUS.QUEUED])
+const ACTIVE = new Set([TASK_STATUS.RUNNING, TASK_STATUS.PAUSED, TASK_STATUS.RESUMING, TASK_STATUS.QUEUED, TASK_STATUS.INTERRUPTED])
 
 function parseJson(text, fallback) {
   try { return JSON.parse(text) } catch { return fallback }
@@ -33,6 +34,12 @@ export function rowToTask(row) {
     completedAt: row.completed_at,
     updatedAt: row.updated_at,
     errorMessage: row.error_message,
+    stage: row.stage || null,
+    stageStatus: row.stage_status || null,
+    stageStartedAt: row.stage_started_at || null,
+    stageUpdatedAt: row.stage_updated_at || null,
+    runId: row.run_id || null,
+    fallbackReason: row.fallback_reason || null,
   }
 }
 
@@ -79,6 +86,8 @@ export class TaskStore {
     const map = {
       name: 'name', mode: 'mode', status: 'status', errorMessage: 'error_message',
       startedAt: 'started_at', completedAt: 'completed_at',
+      stage: 'stage', stageStatus: 'stage_status', stageStartedAt: 'stage_started_at',
+      stageUpdatedAt: 'stage_updated_at', runId: 'run_id', fallbackReason: 'fallback_reason',
     }
     const sets = []
     const params = []
@@ -91,6 +100,23 @@ export class TaskStore {
     params.push(String(id))
     this.db.prepare('UPDATE tasks SET ' + sets.join(', ') + ' WHERE id = ?').run(...params)
     return this.get(id)
+  }
+
+  /** 更新当前阶段;整体状态由调用方决定,阶段只描述"正在做什么" */
+  setStage(id, stage, opts) {
+    const o = opts || {}
+    const now = new Date().toISOString()
+    const cur = this.get(id)
+    if (!cur) return null
+    const patch = { stage, stageStatus: o.stageStatus || 'running', stageUpdatedAt: now }
+    if (stage !== cur.stage || !cur.stageStartedAt) patch.stageStartedAt = now
+    if (o.runId !== undefined) patch.runId = o.runId
+    if (o.fallbackReason !== undefined) patch.fallbackReason = o.fallbackReason
+    if (o.status) patch.status = o.status
+    if (o.status === TASK_STATUS.RUNNING && !cur.startedAt) patch.startedAt = now
+    if (o.status === TASK_STATUS.COMPLETED || o.status === TASK_STATUS.FAILED || o.status === TASK_STATUS.CANCELLED) patch.completedAt = now
+    if (o.errorMessage !== undefined) patch.errorMessage = o.errorMessage
+    return this.update(id, patch)
   }
 
   setStatus(id, status, errorMessage) {

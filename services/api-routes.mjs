@@ -58,17 +58,48 @@ export function createApiRouter(ctx) {
   add('GET', /^\/api\/tasks\/([\w-]+)$/, async (req, res, m) => {
     const task = ctx.tasks.getTask(m[1])
     if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
-    return sendOk(res, Object.assign({}, task, { stats: ctx.tasks.stats(m[1]) }))
+    let activity = null
+    const store = ctx.activities || (ctx.events && ctx.events.store)
+    if (store) {
+      try {
+        const last = store.list({ taskId: m[1], limit: 1, order: 'desc' })
+        activity = { count: store.count(m[1]), last: last.items[0] || null }
+      } catch { activity = null }
+    }
+    return sendOk(res, Object.assign({}, task, {
+      stats: ctx.tasks.stats(m[1]),
+      activity,
+      actions: {
+        canPause: !!task.running || !!(ctx.nl && ctx.nl.hasControl(m[1])),
+        canResume: task.status === 'PAUSED' || task.status === 'INTERRUPTED',
+        canRerun: !task.running && !(ctx.nl && ctx.nl.hasControl(m[1])),
+      },
+    }))
   })
 
-  for (const action of ['start', 'pause', 'resume', 'cancel', 'retry']) {
-    add('POST', new RegExp('^/api/tasks/([\\w-]+)/' + action + '$'), async (req, res, m) => {
-      const fn = ctx.tasks[action]
-      if (!fn) return sendErr(res, 400, 'BAD_ACTION', '不支持的操作')
-      const out = await fn.call(ctx.tasks, m[1])
-      return sendOk(res, out)
-    })
-  }
+  add('POST', /^\/api\/tasks\/([\w-]+)\/(start|pause|resume|cancel|retry)$/, async (req, res, m) => {
+    const id = m[1]
+    const action = m[2]
+    const task = ctx.tasks.getTask(id)
+    if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    // AI 搜索阶段由 NL 服务控制;爬虫阶段由 TaskService 控制
+    if (action === 'pause') {
+      if (ctx.nl && ctx.nl.hasControl(id)) return sendOk(res, ctx.nl.pauseTask(id))
+      return sendOk(res, ctx.tasks.pause(id))
+    }
+    if (action === 'resume') {
+      if (ctx.nl && ctx.nl.hasControl(id)) return sendOk(res, await ctx.nl.resumeTask(id))
+      if (task.status === 'INTERRUPTED') return sendOk(res, await ctx.nl.resumeTask(id))
+      return sendOk(res, await ctx.tasks.resume(id))
+    }
+    if (action === 'cancel') {
+      if (ctx.nl && ctx.nl.hasControl(id)) return sendOk(res, ctx.nl.cancelTask(id))
+      return sendOk(res, ctx.tasks.cancel(id))
+    }
+    const fn = ctx.tasks[action]
+    if (!fn) return sendErr(res, 400, 'BAD_ACTION', '不支持的操作')
+    return sendOk(res, await fn.call(ctx.tasks, id))
+  })
 
   add('DELETE', /^\/api\/tasks\/([\w-]+)$/, async (req, res, m) => {
     if (!ctx.tasks.getTask(m[1])) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
@@ -190,7 +221,10 @@ export function createApiRouter(ctx) {
   })
 
   add('GET', /^\/api\/events$/, async (req, res, m, u) => {
-    ctx.events.subscribe(req, res, { taskId: u.searchParams.get('taskId') || null })
+    ctx.events.subscribe(req, res, {
+      taskId: u.searchParams.get('taskId') || null,
+      after: Number(u.searchParams.get('after') || 0) || 0,
+    })
     return true
   })
 
@@ -238,17 +272,70 @@ export function createApiRouter(ctx) {
   add('POST', /^\/api\/nl\/tasks$/, async (req, res) => {
     const body = await readJsonBody(req, 256 * 1024)
     if (!body.prompt || !String(body.prompt).trim()) return sendErr(res, 400, 'EMPTY_PROMPT', '请描述你想要的图片')
-    const out = await ctx.nl.create({
+    const params = {
       prompt: String(body.prompt), overrides: body.overrides || body.config || {},
       autoStart: body.autoStart !== false, useAI: body.useAI !== false,
-    })
+      allowFallback: body.allowFallback !== false, agent: body.agent,
+    }
+    // 默认异步:立即返回 Task ID;显式 async:false 时保留旧的同步语义(内部/测试用)
+    if (body.async === false) {
+      const out = await ctx.nl.create(params)
+      return sendOk(res, out, 201)
+    }
+    const out = await ctx.nl.createAsync(params)
     return sendOk(res, out, 201)
   })
 
-  add('GET', /^\/api\/tasks\/([\w-]+)\/ai-trace$/, async (req, res, m) => {
+  /** 任务活动流:数据库分页读取,刷新/断线/重启后可完整恢复 */
+  add('GET', /^\/api\/tasks\/([\w-]+)\/activities$/, async (req, res, m, u) => {
     const task = ctx.tasks.getTask(m[1])
     if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
-    return sendOk(res, { usage: ctx.ai.taskUsage(m[1]), runs: ctx.nl.aiRuns.byTask(m[1]) })
+    const store = ctx.activities || (ctx.events && ctx.events.store)
+    if (!store) return sendOk(res, { items: [], hasMore: false, nextCursor: 0, count: 0, stage: task.stage })
+    const afterRaw = u.searchParams.get('after')
+    const beforeRaw = u.searchParams.get('before')
+    const out = store.list({
+      taskId: m[1],
+      after: afterRaw == null || afterRaw === '' ? undefined : Number(afterRaw),
+      before: beforeRaw == null || beforeRaw === '' ? undefined : Number(beforeRaw),
+      limit: intParam(u, 'limit', 100),
+      order: u.searchParams.get('order') === 'desc' ? 'desc' : 'asc',
+      types: u.searchParams.get('type') ? [u.searchParams.get('type')] : undefined,
+    })
+    return sendOk(res, Object.assign({}, out, {
+      count: store.count(m[1]),
+      stage: task.stage || null,
+      stageStatus: task.stageStatus || null,
+      stageStartedAt: task.stageStartedAt || null,
+      stages: store.stageSummary(m[1]),
+      taskStatus: task.status,
+      runId: task.runId || null,
+      failure: (task.config && task.config.failure) || null,
+    }))
+  })
+
+  add('POST', /^\/api\/tasks\/([\w-]+)\/rerun-search$/, async (req, res, m) => {
+    if (!ctx.tasks.getTask(m[1])) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    const out = ctx.nl.restartTask(m[1], { reason: 'manual-rerun' })
+    return sendOk(res, out)
+  })
+
+  add('GET', /^\/api\/tasks\/([\w-]+)\/ai-trace$/, async (req, res, m, u) => {
+    const task = ctx.tasks.getTask(m[1])
+    if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    const afterStep = Number(u.searchParams.get('afterStep') || 0) || 0
+    const runs = ctx.nl.aiRuns.byTask(m[1], { afterStep })
+    const withPrompt = runs.find((r) => r.promptVersion) || runs[0] || null
+    return sendOk(res, {
+      taskId: m[1], runId: task.runId || null, stage: task.stage || null,
+      agent: (task.config && task.config.agent) || null,
+      usage: ctx.ai.taskUsage(m[1]),
+      runs,
+      prompt: {
+        version: withPrompt ? withPrompt.promptVersion : null,
+        hash: withPrompt ? withPrompt.promptHash : null,
+      },
+    })
   })
 
   add('GET', /^\/api\/nl\/tasks\/([\w-]+)\/diagnostics$/, async (req, res, m) => {

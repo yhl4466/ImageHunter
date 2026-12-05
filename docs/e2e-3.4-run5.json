@@ -1,0 +1,483 @@
+{
+  "startedAt": "2026-12-05T07:45:36.347Z",
+  "port": 8799,
+  "prompt": "找 4 张 red panda 的高清照片,不要插画,不要 cosplay",
+  "createMs": 70,
+  "taskId": "task_6307895b-da1",
+  "stages": [
+    {
+      "at": "2026-12-05T07:45:37.308Z",
+      "stage": "agent-planning",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:45:39.385Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:46:04.253Z",
+      "stage": "inspect",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:46:17.934Z",
+      "stage": "review",
+      "status": "COMPLETED",
+      "message": ""
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "review",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_187e6e08-fab",
+    "status": "done",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "no-sources",
+    "rounds": 2,
+    "searches": 8,
+    "inspects": 3,
+    "usage": {
+      "promptTokens": 8308,
+      "completionTokens": 926,
+      "totalTokens": 9234,
+      "calls": 2,
+      "cachedCalls": 0
+    },
+    "summary": "围绕 red panda 真实照片进行中英文与图库/摄影来源搜索,获得 4 个高相关候选:马德里动物园官方照片及 3 个 Alamy 高清摄影页面,均满足主体、照片类型与最小尺寸要求,排除插画与cosplay。",
+    "limitations": [
+      "wikimedia 与 searx 引擎不可用,中文图库查询因预算耗尽未执行",
+      "部分候选仅有图片直链无来源页,无法作为可靠来源",
+      "Alamy 图片实际分辨率未逐一验证,但页面标注为 hi-res"
+    ],
+    "mode": "ai",
+    "error": null,
+    "elapsedMs": 40605,
+    "accepted": 0,
+    "pending": 26,
+    "rejected": 9,
+    "candidates": 35,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 0,
+    "promptVersion": "search-agent/3.4",
+    "promptHash": "1d85db437537e8be"
+  },
+  "usage": {
+    "calls": 3,
+    "apiCalls": 2,
+    "cachedCalls": 1,
+    "promptTokens": 8308,
+    "completionTokens": 926,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1939,
+        "completionTokens": 213
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0
+      },
+      {
+        "stage": "refine",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 6369,
+        "completionTokens": 713
+      }
+    ]
+  },
+  "runs": 1,
+  "activities": 92,
+  "aiSteps": 4,
+  "discoveries": {
+    "counts": {
+      "pending": 26,
+      "reject": 9
+    },
+    "funnel": {
+      "candidates": 35,
+      "accepted": 0,
+      "pending": 26,
+      "rejected": 9,
+      "rateLimited": 0,
+      "restricted": 0,
+      "unreachable": 0,
+      "seeds": 0,
+      "pagesFetched": 0,
+      "imagesStored": 0
+    },
+    "failure": {
+      "stage": "source-review",
+      "code": "needs-review",
+      "message": "有 26 个候选证据不足,已进入待人工复核;没有来源通过准入审查,未启动爬虫"
+    },
+    "fallbackReason": null
+  },
+  "assets": {
+    "total": 0,
+    "counts": {
+      "total": 0,
+      "passed": 0,
+      "review": 0,
+      "filtered": 0
+    }
+  },
+  "downloads": [],
+  "errors": [],
+  "logsTail": "ImageHunter v3.4.0 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n",
+  "health": {},
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:red panda",
+    "runId": "run_187e6e08-fab",
+    "errorMessage": "有 26 个候选证据不足,已进入待人工复核;没有来源通过准入审查,未启动爬虫",
+    "stageStartedAt": "2026-12-05T07:46:17.922Z"
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 0
+  },
+  "activityTypes": {
+    "task:created": 1,
+    "task:stage": 10,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 2,
+    "ai:response": 2,
+    "ai:action": 2,
+    "ai:decision": 6,
+    "search:start": 8,
+    "search:end": 8,
+    "ai:search": 4,
+    "ai:tool": 1,
+    "ai:inspect:start": 3,
+    "ai:inspect": 3,
+    "source:candidate": 35,
+    "ai:finish": 1,
+    "source:discovered": 1,
+    "task:completed": 1
+  },
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "search": [
+        "red panda 高清 照片",
+        "red panda high resolution photo",
+        "red panda wildlife photography",
+        "小熊猫 摄影 图库"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "finish",
+      "search": []
+    }
+  ],
+  "assetSamples": [],
+  "eventsSample": [
+    {
+      "type": "ai:action",
+      "stage": "agent-planning",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:45:38.787Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:45:39.308Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[so360] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:45:39.420Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[wikimedia] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:45:49.430Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda 高清 照片」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:45:49.436Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:45:49.454Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 5",
+      "at": "2026-12-05T07:45:49.963Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing_all] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:45:50.003Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda high resolution photo」完成:20 条结果,15 个新候选",
+      "at": "2026-12-05T07:45:50.005Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:45:50.304Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[ddg-web] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:46:00.529Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda wildlife photography」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:46:00.536Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「小熊猫 摄影 图库」完成:0 条结果,0 个新候选",
+      "at": "2026-12-05T07:46:00.540Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:finish",
+      "at": "2026-12-05T07:46:03.841Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Happy red panda hi-res stock photography and images - Alamy · 图片 20 · 链接 65",
+      "at": "2026-12-05T07:46:09.910Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:The head of a red panda with reddish fur, white face markings and fluffy ears peeks out in profile behind a softly blurred mesh foreground Stock Photo - Alamy · 图片 20 · 链接 106",
+      "at": "2026-12-05T07:46:14.702Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Chinese red panda (Ailurus styani) sleeping on a tree branch, its thick, bushy tail hanging below. Native to the mountain forests of southwestern Chin Stock Photo - Alamy · 图片 20 · 链接 113",
+      "at": "2026-12-05T07:46:17.772Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda",
+      "at": "2026-12-05T07:46:17.782Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Happy red panda hi-res stock photography and images - Alamy",
+      "at": "2026-12-05T07:46:17.784Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:The head of a red panda with reddish fur, white face markings and ...",
+      "at": "2026-12-05T07:46:17.786Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Chinese red panda (Ailurus styani) sleeping on a tree branch, its thick ...",
+      "at": "2026-12-05T07:46:17.788Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:900+ Free Støbejern Pande & Red Panda Photos - Pixabay",
+      "at": "2026-12-05T07:46:17.789Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red panda arrives at Khao Kheow Open Zoo, starts 30-day quarantine ...",
+      "at": "2026-12-05T07:46:17.791Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:3840x2160 Red Panda 5k 4K ,HD 4k Wallpapers,Images,Backgrounds,Photos ...",
+      "at": "2026-12-05T07:46:17.793Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Cute Red Panda Wallpapers - Top Free Cute Red Panda Backgrounds ...",
+      "at": "2026-12-05T07:46:17.795Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Cute Wallpapers - Top Free Red Panda Cute Backgrounds ...",
+      "at": "2026-12-05T07:46:17.796Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Cool Red Panda Wallpapers - Top Free Cool Red Panda Backgrounds ...",
+      "at": "2026-12-05T07:46:17.798Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Wallpapers - Top Free Red Panda Backgrounds - WallpaperAccess",
+      "at": "2026-12-05T07:46:17.799Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Cute red panda sleeping on tree branch 4K wallpaper download",
+      "at": "2026-12-05T07:46:17.800Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:20,000+ Free Cute Panda & Red Panda Photos - Pixabay",
+      "at": "2026-12-05T07:46:17.802Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Wallpaper Of Animal From The Jungle At Red Panda Pictures ...",
+      "at": "2026-12-05T07:46:17.804Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:50 Adorable Facts About The Red Pandas You Have To Know | Facts.net",
+      "at": "2026-12-05T07:46:17.805Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Download wallpaper 1920x1080 red panda, tree, branch, animal full hd ...",
+      "at": "2026-12-05T07:46:17.807Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:red （英文单词）_百度百科",
+      "at": "2026-12-05T07:46:17.808Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red （2012年泰勒&#183;斯威夫特发行的音乐专辑）_百度百科",
+      "at": "2026-12-05T07:46:17.809Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:RED Digital Cinema | Professional Cameras",
+      "at": "2026-12-05T07:46:17.811Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:rednote (小红书) - global lifestyle hub",
+      "at": "2026-12-05T07:46:17.813Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:RED 中文 (简体)翻译：剑桥词典 - Cambridge Dictionary",
+      "at": "2026-12-05T07:46:17.815Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:小红圈 - 专注于知识内容变现的社群运营管理工具",
+      "at": "2026-12-05T07:46:17.836Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:R.E.D女团 - 小红书",
+      "at": "2026-12-05T07:46:17.838Z"
+    }
+  ]
+}

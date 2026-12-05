@@ -8,6 +8,39 @@
     es: null, stats: null, logs: [], queue: [], health: null, filter: { q: '', format: '', sort: 'newest' },
   }
 
+  /* 3.4 实时活动:数据库持久化 + SSE 增量 + 停滁检测 */
+  var ACT = {
+    taskId: '', items: [], byId: {}, lastId: 0, minId: 0, hasMore: false,
+    stage: '', stageLabel: '', stageStatus: '', stageStartedAt: 0, status: '',
+    lastAt: 0, count: 0, tokens: null, timer: null, traceTimer: null,
+    follow: true, loading: false, initialLoaded: false,
+  }
+  var ACT_LABEL = {
+    'task:created': '任务创建', 'task:stage': '阶段变化', 'task:running': '开始执行', 'task:completed': '任务完成',
+    'task:failed': '任务失败', 'task:cancelled': '任务取消', 'task:paused': '暂停', 'task:resumed': '恢复',
+    'task:interrupted': '服务中断', 'task:restarted': '重新执行', 'task:cancelling': '正在取消',
+    'task:downloading': '图片下载', 'task:download-summary': '下载汇总',
+    'nl:intent': '需求解析', 'nl:fallback': '降级', 'nl:task-created': '任务创建',
+    'ai:started': 'AI 启动', 'ai:run': 'AI Run', 'ai:skipped': 'AI 未启动', 'ai:request': '模型请求',
+    'ai:response': '模型返回', 'ai:action': 'AI Action', 'ai:decision': 'AI 决策', 'ai:search': '搜索汇总',
+    'ai:inspect': '网页检查', 'ai:inspect:start': '开始检查', 'ai:tool': '工具调用', 'ai:finish': 'AI 结束',
+    'ai:error': 'AI 错误', 'ai:budget': '预算停止', 'ai:rerank': 'AI 复核', 'ai:intent': 'AI 解析',
+    'search:start': '搜索开始', 'search:end': '搜索结束', 'search:error': '搜索失败',
+    'source:discovered': '来源发现', 'source:candidate': '候选审核',
+    'crawl:page-fetched': '抓取成功', 'crawl:page-failed': '抓取失败', 'crawl:page-discovered': '发现页面',
+    'crawl:page-skipped': '跳过页面', 'crawl:done': '抓取结束', 'crawl:domain-dropped': '域名熔断',
+    'image:discovered': '发现图片', 'image:filtered': '图片过滤', 'image:review': '待复核',
+    'image:downloaded': '下载完成', 'image:duplicate': '重复图片', 'image:download-failed': '下载失败',
+  }
+  function actLabel(t) { return ACT_LABEL[t] || t }
+  function statusPillStatus(st) {
+    if (st === 'ok' || st === 'done' || st === 'accept') return '<span class="pill ok">成功</span>'
+    if (st === 'failed' || st === 'error' || st === 'reject') return '<span class="pill bad">失败</span>'
+    if (st === 'pending' || st === 'warn' || st === 'fallback') return '<span class="pill warn">待定</span>'
+    if (st === 'cancelled') return '<span class="pill idle">取消</span>'
+    return '<span class="pill idle">' + esc(st || '事件') + '</span>'
+  }
+
   /* ---------- 基础工具 ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -41,7 +74,7 @@
     var map = {
       CREATED: ['idle', '已创建'], QUEUED: ['run', '排队中'], RUNNING: ['run', '运行中'],
       PAUSED: ['warn', '已暂停'], RESUMING: ['warn', '恢复中'], COMPLETED: ['ok', '已完成'],
-      FAILED: ['bad', '失败'], CANCELLED: ['idle', '已取消'],
+      FAILED: ['bad', '失败'], CANCELLED: ['idle', '已取消'], INTERRUPTED: ['bad', '服务中断'],
     }
     var m = map[st] || ['idle', st || '未知']
     return '<span class="pill ' + m[0] + '">' + esc(m[1]) + '</span>'
@@ -88,6 +121,7 @@
     var r = parseHash()
     var isDetail = r.page === 'tasks' && !!r.id
     state.page = isDetail ? 'taskDetail' : r.page
+    if (!isDetail && ACT.timer) { clearInterval(ACT.timer); ACT.timer = null; ACT.taskId = '' }
     markNav(isDetail ? 'tasks' : r.page)
     var view = $('#view')
     view.innerHTML = '<div class="empty">加载中…</div>'
@@ -129,7 +163,7 @@
       return '<tr data-task="' + esc(t.id) + '">' +
         '<td><a href="#/tasks/' + esc(t.id) + '">' + esc(t.name) + '</a><div class="mono">' + esc(t.id) + '</div></td>' +
         '<td>' + esc(t.mode) + '</td>' +
-        '<td>' + statusPill(t.status) + '</td>' +
+        '<td>' + statusPill(t.status) + (t.stageLabel ? '<div class="mono" style="font-size:10.5px;color:var(--fg3)">' + esc(t.stageLabel) + '</div>' : '') + '</td>' +
         '<td>' + fmtNum(live) + ' 页</td>' +
         '<td class="mono">' + fmtTime(t.createdAt) + '</td>' +
         '<td>' + taskActions(t) + '</td>' +
@@ -140,17 +174,27 @@
 
   function taskActions(t) {
     var id = esc(t.id)
+    var seeds = (t.config && t.config.seedUrls) || []
+    var canRerun = !!t.prompt && t.status !== 'RUNNING'
     var out = '<div class="row">'
     if (t.status === 'RUNNING') {
       out += btn('暂停', 'data-act="pause" data-id="' + id + '"')
       out += btn('取消', 'data-act="cancel" data-id="' + id + '" class="danger"')
     } else if (t.status === 'PAUSED') {
       out += btn('继续', 'data-act="resume" data-id="' + id + '" class="primary"')
-    } else if (t.status === 'CREATED' || t.status === 'FAILED' || t.status === 'CANCELLED') {
-      out += btn('启动', 'data-act="start" data-id="' + id + '" class="primary"')
+      out += btn('取消', 'data-act="cancel" data-id="' + id + '" class="danger"')
+    } else if (t.status === 'INTERRUPTED') {
+      out += btn('恢复/重跑', 'data-act="resume" data-id="' + id + '" class="primary"')
+    } else if (t.status === 'CREATED' || t.status === 'QUEUED') {
+      out += seeds.length ? btn('启动', 'data-act="start" data-id="' + id + '" class="primary"') : btn('重新执行搜索', 'data-act="rerun-search" data-id="' + id + '" class="primary"')
+    } else if (t.status === 'FAILED' || t.status === 'CANCELLED') {
+      out += seeds.length ? btn('启动', 'data-act="start" data-id="' + id + '" class="primary"') : btn('重新执行搜索', 'data-act="rerun-search" data-id="' + id + '" class="primary"')
+      if (t.status === 'FAILED') out += btn('重试失败项', 'data-act="retry" data-id="' + id + '"')
     } else if (t.status === 'COMPLETED') {
       out += btn('重试失败项', 'data-act="retry" data-id="' + id + '"')
+      out += '<a class="mono" href="#/library/' + id + '">图片库</a>'
     }
+    if (canRerun && (t.status === 'COMPLETED' || t.status === 'FAILED')) out += btn('重新执行搜索', 'data-act="rerun-search" data-id="' + id + '" class="ghost"')
     out += btn('删除', 'data-act="delete" data-id="' + id + '" class="ghost"')
     return out + '</div>'
   }
@@ -168,6 +212,9 @@
             if (!confirm('删除任务会同时删除其 URL 队列、图片记录与日志,确认?')) { el.disabled = false; return }
             await api('/api/tasks/' + id, { method: 'DELETE' })
             toast('任务已删除', 'ok')
+          } else if (act === 'rerun-search') {
+            await post('/api/tasks/' + id + '/rerun-search')
+            toast('已重新执行搜索阶段', 'ok')
           } else {
             await post('/api/tasks/' + id + '/' + act)
             toast('已执行:' + act, 'ok')
@@ -214,7 +261,7 @@
       '<label class="reason" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nl-proxy" style="width:auto"> 走代理抓取</label>' +
       '<label class="reason">轮次 <input id="nl-rounds" type="number" min="1" max="8" value="4" style="width:54px"></label>' +
       '<label class="reason">查询 <input id="nl-searches" type="number" min="1" max="40" value="16" style="width:54px"></label>' +
-      '<label class="reason">检查 <input id="nl-inspects" type="number" min="0" max="20" value="6" style="width:54px"></label>' +
+      '<label class="reason">检查 <input id="nl-inspects" type="number" min="2" max="20" value="6" style="width:54px"></label>' +
       '<label class="reason">Token <input id="nl-tokens" type="number" min="5000" max="500000" step="5000" value="60000" style="width:84px"></label>' +
       '<label class="reason" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="nl-inspect" checked style="width:auto"> 允许检查网页</label>' +
       '<span class="mono" id="nl-ai">' + aiLine + '</span></div></div>' +
@@ -277,7 +324,7 @@
     $('#nl-start').onclick = async function () {
       var btn = $('#nl-start')
       btn.disabled = true
-      btn.textContent = '正在发现来源…'
+      btn.textContent = '正在创建任务…'
       var overrides = {
         useProxy: !!($('#nl-proxy') && $('#nl-proxy').checked),
         intent: {
@@ -293,15 +340,17 @@
         agent: {
           maxRounds: Number($('#nl-rounds').value) || 4,
           maxSearches: Number($('#nl-searches').value) || 16,
-          maxInspects: Number($('#nl-inspects').value) || 0,
+          maxInspects: Number($('#nl-inspects').value) || 6,
           tokenBudget: Number($('#nl-tokens').value) || 60000,
           allowInspect: !!($('#nl-inspect') && $('#nl-inspect').checked),
         },
       }
       try {
         var out = await post('/api/nl/tasks', { prompt: prompt, overrides: overrides })
-        toast('已创建任务,正在抓取 ' + out.discovery.seeds.length + ' 个来源', 'ok')
-        location.hash = '#/tasks/' + out.task.id
+        var tid = out.taskId || (out.task && out.task.id)
+        toast('任务已创建,AI 搜索与采集在后台执行', 'ok')
+        if (tid) location.hash = '#/tasks/' + tid
+        else btn.textContent = '任务已创建'
       } catch (err) {
         toast('创建失败:' + err.message, 'bad')
         btn.disabled = false
@@ -413,7 +462,9 @@
     var live = s.live || s.stored || {}
     var queue = s.queue || {}
     var assets = s.assets || {}
-    var html = '<div class="panel"><h3><span class="row">' + esc(task.name) + ' ' + statusPill(task.status) +
+    var html = '<div class="panel"><h3><span class="row">' + esc(task.name) +
+      ' <span id="task-status-pill">' + statusPill(task.status) + '</span>' +
+      (task.stageLabel && ['done', 'cancelled', 'failed'].indexOf(task.stage) < 0 ? ' <span class="pill run" id="task-stage-pill">' + esc(task.stageLabel) + '</span>' : '') +
       '</span><small class="mono">' + esc(task.id) + '</small></h3>'
     html += '<div class="cards">' +
       stat('已抓页面', fmtNum(live.pagesFetched || 0), '待抓 ' + fmtNum(queue.pending || 0)) +
@@ -430,6 +481,8 @@
       '</dl>'
     html += '<div class="row" style="margin-top:14px">' + taskActions(task) + '</div></div>'
 
+    html += livePanel(task)
+
     if (task.intent) {
       html += intentPanel(task)
       if (task.config && task.config.agent && task.config.agent.enabled) html += '<div class="panel"><h3>AI 搜索轨迹 <small>轮次 / 查询 / 检查 / Token</small></h3><div id="ai-trace-box"><div class="empty">加载中…</div></div></div>'
@@ -440,6 +493,7 @@
     html += '<div class="panel"><h3>日志 <a href="#/logs/' + esc(id) + '" class="mono">查看全部 →</a></h3><div id="log-box"><div class="empty">加载中…</div></div></div>'
     $('#view').innerHTML = html
     bindTaskActions()
+    initLive(task)
 
     var q = await api('/api/tasks/' + id + '/queue?limit=60')
     $('#queue-box').innerHTML = queueTable(q.items)
@@ -482,6 +536,289 @@
   }
 
 
+  /* ---------- 3.4 任务实时活动 ---------- */
+  function livePanel(task) {
+    return '<div class="panel" id="live-panel"><h3>实时活动 <small>数据库持久化 · SSE 增量 · 刷新/断线可恢复</small></h3>' +
+      '<div class="cards">' +
+      '<div class="card-stat"><div class="k">当前阶段</div><div class="v" id="act-stage">' + esc(task.stageLabel || task.stage || '—') + '</div><div class="s" id="act-stage-dur">—</div></div>' +
+      '<div class="card-stat"><div class="k">最后活动</div><div class="v" id="act-last">—</div><div class="s" id="act-last-type">—</div></div>' +
+      '<div class="card-stat"><div class="k">活动记录</div><div class="v" id="act-count">—</div><div class="s">已持久化到数据库</div></div>' +
+      '<div class="card-stat"><div class="k">AI Token</div><div class="v" id="act-tokens">—</div><div class="s" id="act-tokens-sub">API 调用 / 缓存命中</div></div>' +
+      '</div>' +
+      '<div id="act-stall" class="stall" hidden></div>' +
+      '<div class="row" style="margin:10px 0">' +
+      '<label class="reason" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="act-follow" checked style="width:auto"> 自动跟随最新</label>' +
+      '<button id="act-refresh">刷新</button><button id="act-older">加载更早</button>' +
+      '<span class="spacer"></span><span class="mono" id="act-state">—</span></div>' +
+      '<div class="acts" id="act-list"><div class="empty">加载中…</div></div>' +
+      '<details class="act-details" id="act-ai"><summary>AI 输出(模型返回 / Action JSON / 工具调用链)</summary><div id="act-ai-body"><div class="empty">加载中…</div></div></details>' +
+      '</div>'
+  }
+
+  function initLive(task) {
+    ACT.taskId = task.id
+    ACT.status = task.status || ''
+    ACT.stage = task.stage || ''
+    ACT.stageLabel = task.stageLabel || task.stage || ''
+    ACT.stageStatus = task.stageStatus || ''
+    ACT.stageStartedAt = Date.parse(task.stageStartedAt || task.createdAt || '') || Date.now()
+    ACT.items = []; ACT.byId = {}; ACT.lastId = 0; ACT.minId = 0; ACT.hasMore = false
+    ACT.count = (task.activity && task.activity.count) || 0
+    ACT.lastAt = task.activity && task.activity.last ? (Date.parse(task.activity.last.at) || 0) : 0
+    ACT.follow = true; ACT.initialLoaded = false; ACT.tokens = null
+    var list = $('#act-list')
+    if (list) {
+      list.innerHTML = '<div class="empty">加载活动…</div>'
+      list.onclick = function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-toggle]') : null
+        if (!b) return
+        var x = $('#act-x-' + b.getAttribute('data-toggle'))
+        if (!x) return
+        x.hidden = !x.hidden
+        b.textContent = x.hidden ? '详情' : '收起'
+      }
+    }
+    var follow = $('#act-follow')
+    if (follow) follow.onchange = function () { ACT.follow = follow.checked; if (ACT.follow) renderActList() }
+    var rf = $('#act-refresh'); if (rf) rf.onclick = function () { loadActivities(true); loadTrace() }
+    var older = $('#act-older'); if (older) older.onclick = function () { loadOlder() }
+    updateLiveMeta()
+    updateActState()
+    loadActivities(true)
+    loadTrace()
+    if (ACT.timer) clearInterval(ACT.timer)
+    ACT.timer = setInterval(tickLive, 5000)
+  }
+
+  async function loadActivities(reset) {
+    if (!ACT.taskId) return
+    ACT.loading = true
+    try {
+      var d = await api('/api/tasks/' + ACT.taskId + '/activities?order=desc&limit=80')
+      ACT.items = d.items || []
+      ACT.byId = {}
+      for (var i = 0; i < ACT.items.length; i++) ACT.byId[ACT.items[i].eventId] = ACT.items[i]
+      ACT.count = d.count || ACT.items.length
+      ACT.hasMore = !!d.hasMore
+      ACT.lastId = ACT.items.length ? ACT.items[0].eventId : 0
+      ACT.minId = ACT.items.length ? ACT.items[ACT.items.length - 1].eventId : 0
+      if (d.stage) { ACT.stage = d.stage; ACT.stageLabel = d.stageLabel || ACT.stageLabel || d.stage }
+      if (d.stageStatus) ACT.stageStatus = d.stageStatus
+      if (d.stageStartedAt) ACT.stageStartedAt = Date.parse(d.stageStartedAt) || ACT.stageStartedAt
+      if (d.taskStatus) ACT.status = d.taskStatus
+      if (ACT.items.length) ACT.lastAt = Date.parse(ACT.items[0].at) || ACT.lastAt
+      ACT.initialLoaded = true
+      renderActList()
+      updateLiveMeta()
+      renderAiFromActivities()
+    } catch (err) {
+      var list = $('#act-list')
+      if (list) list.innerHTML = '<div class="empty">活动加载失败:' + esc(err.message) + '</div>'
+    } finally {
+      ACT.loading = false
+      updateActState()
+    }
+  }
+
+  async function loadOlder() {
+    if (!ACT.taskId || ACT.loading || !ACT.hasMore || !ACT.minId) { toast('没有更早的活动了'); return }
+    ACT.loading = true
+    try {
+      var d = await api('/api/tasks/' + ACT.taskId + '/activities?before=' + ACT.minId + '&order=desc&limit=100')
+      var merged = d.items || []
+      for (var i = 0; i < merged.length; i++) {
+        if (!ACT.byId[merged[i].eventId]) { ACT.items.push(merged[i]); ACT.byId[merged[i].eventId] = merged[i] }
+      }
+      if (merged.length) ACT.minId = merged[merged.length - 1].eventId
+      ACT.hasMore = !!d.hasMore
+      renderActList()
+      updateLiveMeta()
+    } catch (err) { toast('加载更早活动失败:' + err.message, 'bad') }
+    finally { ACT.loading = false; updateActState() }
+  }
+
+  function actRow(a) {
+    var bad = a.ok === false || a.status === 'failed' || a.status === 'error' || a.status === 'reject'
+    var obj = a.objectId && /^https?:/i.test(String(a.objectId))
+      ? ' <a class="mono" href="' + esc(a.objectId) + '" target="_blank" rel="noreferrer">打开</a>' : ''
+    return '<div class="act-row' + (bad ? ' bad' : '') + '" data-eid="' + a.eventId + '">' +
+      '<span class="act-time mono">' + fmtTime(a.at) + '</span>' +
+      '<span class="act-pill">' + statusPillStatus(a.status || (a.ok === false ? 'failed' : (a.ok === true ? 'ok' : ''))) + '</span>' +
+      '<span class="act-type">' + esc(actLabel(a.type)) + '</span>' +
+      '<span class="act-stage mono">' + esc(a.stageLabel || a.stage || '') + '</span>' +
+      '<div class="act-msg">' + esc(a.message || a.error || a.type) + obj +
+      (a.durationMs ? ' <span class="mono">' + dur(a.durationMs) + '</span>' : '') +
+      (a.error && a.message && String(a.message).indexOf(String(a.error)) < 0 ? '<div class="reason">' + esc(a.error) + '</div>' : '') +
+      '</div>' +
+      '<button class="act-toggle" data-toggle="' + a.eventId + '">详情</button>' +
+      '<div class="act-extra" id="act-x-' + a.eventId + '" hidden><pre>' + esc(actDetail(a)) + '</pre></div>' +
+      '</div>'
+  }
+
+  function actDetail(a) {
+    var d = a.data || {}
+    var pick = { type: a.type, status: a.status, stage: a.stage, at: a.at }
+    ;['action', 'request', 'raw', 'input', 'result', 'tool', 'evidence', 'error', 'errors', 'query', 'engines',
+      'results', 'newCandidates', 'duplicates', 'httpStatus', 'url', 'candidateId', 'assetId', 'counts', 'usage',
+      'reason', 'decision', 'plan', 'round', 'title', 'description', 'textSummary', 'images', 'links', 'failure'].forEach(function (k) {
+      if (d[k] !== undefined && d[k] !== null) pick[k] = d[k]
+    })
+    var text
+    try { text = JSON.stringify(pick, null, 2) } catch (e) { text = String(d) }
+    return text.slice(0, 6000)
+  }
+
+  function renderActList() {
+    var list = $('#act-list')
+    if (!list) return
+    if (!ACT.items.length) { list.innerHTML = '<div class="empty">暂无活动记录</div>'; return }
+    var rows = []
+    for (var i = 0; i < ACT.items.length && i < 160; i++) rows.push(actRow(ACT.items[i]))
+    list.innerHTML = rows.join('')
+    updateLiveMeta()
+  }
+
+  function ingestActivity(type, data) {
+    if (!ACT.taskId || !data || !data.eventId) return
+    if (ACT.byId[data.eventId]) return
+    var a = data
+    ACT.byId[a.eventId] = a
+    ACT.items.unshift(a)
+    ACT.count = Math.max(ACT.count + 1, ACT.items.length)
+    ACT.lastId = Math.max(ACT.lastId, a.eventId)
+    ACT.lastAt = Date.parse(a.at) || Date.now()
+    if (ACT.items.length > 300) {
+      var drop = ACT.items.pop()
+      delete ACT.byId[drop.eventId]
+    }
+    if (type === 'task:stage') {
+      ACT.stage = data.stage || ACT.stage
+      ACT.stageLabel = data.stageLabel || data.stage || ACT.stageLabel
+      ACT.stageStatus = data.status || 'running'
+      ACT.stageStartedAt = Date.parse(data.at) || Date.now()
+      var pill = $('#task-stage-pill')
+      if (pill) pill.textContent = ACT.stageLabel
+    }
+    if (type === 'task:completed' || type === 'task:failed' || type === 'task:cancelled' || type === 'task:interrupted' || type === 'task:download-summary') {
+      ACT.status = type === 'task:completed' || type === 'task:download-summary' ? 'COMPLETED' : (type === 'task:failed' ? 'FAILED' : (type === 'task:cancelled' ? 'CANCELLED' : 'INTERRUPTED'))
+      var sp = $('#task-status-pill')
+      if (sp) sp.innerHTML = statusPill(ACT.status)
+      if (data.stage) { ACT.stage = data.stage; ACT.stageLabel = data.stageLabel || data.stage }
+    }
+    if (type === 'task:running' || type === 'task:resumed') {
+      ACT.status = 'RUNNING'
+      var sp2 = $('#task-status-pill')
+      if (sp2) sp2.innerHTML = statusPill(ACT.status)
+    }
+    if (ACT.follow && ACT.initialLoaded) {
+      var list = $('#act-list')
+      if (list) {
+        if (list.querySelector('.empty')) list.innerHTML = ''
+        list.insertAdjacentHTML('afterbegin', actRow(a))
+        while (list.children.length > 180) list.removeChild(list.lastElementChild)
+      }
+    }
+    if (type === 'ai:action') appendAiAction(data)
+    if (type === 'source:candidate' || type === 'ai:inspect' || type === 'ai:search') appendAiFromEvent(a)
+    updateLiveMeta()
+    updateActState()
+  }
+
+  function updateLiveMeta() {
+    var stage = $('#act-stage'); if (stage) stage.textContent = ACT.stageLabel || ACT.stage || '—'
+    var sd = $('#act-stage-dur')
+    if (sd) sd.textContent = ACT.stageStartedAt ? '已持续 ' + dur(Date.now() - ACT.stageStartedAt) : '—'
+    var last = $('#act-last'); if (last) last.textContent = ACT.lastAt ? fmtTime(new Date(ACT.lastAt).toISOString()) : '—'
+    var lt = $('#act-last-type')
+    if (lt) lt.textContent = ACT.items.length ? (actLabel(ACT.items[0].type) + (ACT.count > ACT.items.length ? ' · 共 ' + fmtNum(ACT.count) + ' 条' : '')) : '—'
+    var c = $('#act-count'); if (c) c.textContent = fmtNum(ACT.count)
+    var tk = $('#act-tokens'); var tks = $('#act-tokens-sub')
+    if (tk) {
+      var u = ACT.tokens
+      if (u) {
+        tk.textContent = fmtNum((u.promptTokens || 0) + (u.completionTokens || 0))
+        if (tks) tks.textContent = 'API ' + fmtNum(u.apiCalls == null ? u.calls : u.apiCalls) + ' 次 · 缓存 ' + fmtNum(u.cachedCalls || 0) + ' · P ' + fmtNum(u.promptTokens || 0) + ' / C ' + fmtNum(u.completionTokens || 0)
+      } else { tk.textContent = '—'; if (tks) tks.textContent = '本任务没有 AI 调用' }
+    }
+  }
+
+  function updateActState() {
+    var el = $('#act-state'); if (!el) return
+    var running = ACT.status === 'RUNNING' || ACT.status === 'QUEUED' || ACT.status === 'CREATED' || ACT.status === 'RESUMING'
+    el.textContent = (running ? '实时更新中' : '任务已结束') + ' · 已载入 ' + fmtNum(ACT.items.length) + ' 条'
+  }
+
+  function tickLive() {
+    if (!ACT.taskId || state.page !== 'taskDetail') return
+    updateLiveMeta()
+    updateActState()
+    var stall = $('#act-stall')
+    if (!stall) return
+    var running = ACT.status === 'RUNNING' || ACT.status === 'QUEUED' || ACT.status === 'RESUMING' || ACT.status === 'CREATED'
+    if (!running) { stall.hidden = true; return }
+    var now = Date.now()
+    var elapsed = ACT.stageStartedAt ? now - ACT.stageStartedAt : 0
+    var since = ACT.lastAt ? now - ACT.lastAt : elapsed
+    if (since <= 60000) { stall.hidden = true; return }
+    var msg = '当前阶段「' + (ACT.stageLabel || '未知') + '」已持续 ' + dur(elapsed) + ',最后一次活动在 ' + dur(since) + ' 前。'
+    if (ACT.stage === 'agent-planning' || ACT.stage === 'refine') msg += '可能正在等待 AI API 响应。'
+    else if (ACT.stage === 'search') msg += '可能正在等待搜索引擎或网络响应。'
+    else if (ACT.stage === 'inspect') msg += '可能正在等待目标网页响应。'
+    else msg += '可能正在等待网络请求或任务队列。'
+    msg += ' 若长时间没有变化,可暂停/取消;系统不会用虚构进度保活。'
+    stall.hidden = false
+    stall.textContent = '⚠ ' + msg
+  }
+
+  async function loadTrace() {
+    if (!ACT.taskId) return
+    try {
+      var tr = await api('/api/tasks/' + ACT.taskId + '/ai-trace')
+      ACT.tokens = tr.usage || null
+      updateLiveMeta()
+      var body = $('#act-ai-body')
+      if (body) body.innerHTML = renderAiRuns(tr, 8)
+      var oldBox = $('#ai-trace-box')
+      if (oldBox) oldBox.innerHTML = renderAiTrace(tr)
+    } catch (err) {
+      var b = $('#act-ai-body'); if (b) b.innerHTML = '<div class="reason">AI 轨迹加载失败:' + esc(err.message) + '</div>'
+    }
+  }
+
+  function appendAiAction(data) {
+    var body = $('#act-ai-body'); if (!body) return
+    if (body.querySelector('.empty')) body.innerHTML = ''
+    var action = data.action || {}
+    var html = '<details class="act-step" open><summary>' + esc('第 ' + (data.round || '?') + ' 轮 Action:' + (action.action || data.decision || '')) +
+      ' · ' + fmtTime(data.at) + '</summary><pre>' + esc(JSON.stringify(action, null, 2).slice(0, 6000)) + '</pre></details>'
+    body.insertAdjacentHTML('afterbegin', html)
+    while (body.children.length > 12) body.removeChild(body.lastElementChild)
+  }
+
+  function appendAiFromEvent(a) {
+    var body = $('#act-ai-body'); if (!body) return
+    if (a.type === 'source:candidate') {
+      if (body.querySelector('.empty')) body.innerHTML = ''
+      var d = a.data || {}
+      var html = '<div class="act-line">' + statusPillStatus(a.status || d.status) + ' <b>' + esc(d.title || a.objectId || '') + '</b> ' +
+        '<span class="reason">' + esc(d.reason || '') + '</span>' +
+        (d.evidence ? ' <span class="tag">证据 ' + esc(d.evidence.strength || '') + (d.evidence.verified ? '·已验证' : '·未验证') + '</span>' : '') + '</div>'
+      body.insertAdjacentHTML('afterbegin', html)
+      while (body.children.length > 30) body.removeChild(body.lastElementChild)
+    }
+  }
+
+  function renderAiFromActivities() {
+    var body = $('#act-ai-body'); if (!body) return
+    var acts = ACT.items.filter(function (x) { return x.type === 'ai:action' || x.type === 'source:candidate' }).slice(0, 12)
+    if (!acts.length) { body.innerHTML = '<div class="reason">还没有 AI Action 记录。</div>'; return }
+    body.innerHTML = acts.map(function (a) {
+      if (a.type === 'ai:action') return '<details class="act-step"><summary>' + esc('第 ' + (a.data && a.data.round) + ' 轮 Action') + '</summary><pre>' + esc(JSON.stringify((a.data && a.data.action) || {}, null, 2).slice(0, 6000)) + '</pre></details>'
+      var d = a.data || {}
+      return '<div class="act-line">' + statusPillStatus(d.status || a.status) + ' ' + esc(d.title || '') + '</div>'
+    }).join('')
+  }
+
   function statusPillSource(st) {
     var map = {
       accept: ['ok', '接受'], pending: ['warn', '待验证'], reject: ['bad', '拒绝'],
@@ -493,39 +830,51 @@
   }
 
   function renderAiTrace(d) {
-    var runs = (d && d.runs) || []
     var usage = (d && d.usage) || {}
-    var head = '<div class="reason">模型调用 ' + fmtNum(usage.calls || 0) + ' 次 · Prompt ' + fmtNum(usage.promptTokens || 0) + ' · Completion ' + fmtNum(usage.completionTokens || 0) + ' tokens(缓存命中不计)</div>'
-    if (!runs.length) return '<div class="empty">本任务未调用搜索代理(规则模式或 AI 不可用)</div>' + head
-    var statusMap = { done: ['ok', '完成'], budget: ['warn', '预算收尾'], 'ai-error': ['bad', 'AI 失败'], timeout: ['warn', '超时'], 'invalid-json': ['bad', '输出非法'], 'no-sources': ['warn', '无来源'] }
-    var html = head
-    runs.slice(0, 3).forEach(function (r) {
+    var head = '<div class="reason">模型调用 ' + fmtNum(usage.calls || 0) + ' 次 · 真实 API ' +
+      fmtNum(usage.apiCalls == null ? usage.calls : usage.apiCalls) + ' 次 · 缓存命中 ' + fmtNum(usage.cachedCalls || 0) +
+      ' · Prompt ' + fmtNum(usage.promptTokens || 0) + ' · Completion ' + fmtNum(usage.completionTokens || 0) + ' tokens</div>'
+    return head + renderAiRuns(d, 5)
+  }
+
+  function renderAiRuns(d, limit) {
+    var runs = (d && d.runs) || []
+    if (!runs.length) {
+      var agent = d && d.agent
+      var why = agent && agent.enabled === false ? '(' + esc(agent.reason || 'AI 未启用') + ')' : ''
+      return '<div class="empty">本任务未调用搜索代理 ' + why + '</div>'
+    }
+    var statusMap = {
+      done: ['ok', '完成'], budget: ['warn', '预算收尾'], 'ai-error': ['bad', 'AI 失败'], timeout: ['warn', '超时'],
+      'invalid-json': ['bad', '输出非法'], 'no-sources': ['warn', '无来源'], cancelled: ['idle', '已取消'], error: ['bad', '失败'],
+    }
+    var html = ''
+    runs.slice(-(limit || 5)).forEach(function (r) {
       var sm = statusMap[r.status] || ['idle', r.status || '未知']
-      html += '<div style="margin-top:12px"><div class="row"><span class="pill ' + sm[0] + '">' + esc(sm[1]) + '</span>' +
-        '<span class="mono">轮次 ' + fmtNum(r.rounds) + ' · 搜索 ' + fmtNum(r.searches) + ' · 检查 ' + fmtNum(r.inspects) + '</span>' +
-        '<span class="mono">tokens ' + fmtNum(r.totalTokens) + '</span></div>'
+      html += '<div class="act-run"><div class="row">' +
+        '<span class="pill ' + sm[0] + '">' + esc(sm[1]) + '</span>' +
+        '<span class="mono">run ' + esc(r.id) + '</span>' +
+        '<span class="mono">轮次 ' + fmtNum(r.rounds) + ' · 搜索 ' + fmtNum(r.searches) + ' · 检查 ' + fmtNum(r.inspects) + ' · tokens ' + fmtNum(r.totalTokens) + '</span>' +
+        (r.providerId ? '<span class="tag">' + esc(r.providerId) + (r.model ? ' / ' + esc(r.model) : '') + '</span>' : '') +
+        (r.promptVersion ? '<span class="tag">prompt ' + esc(r.promptVersion) + ' ' + esc(r.promptHash || '') + '</span>' : '') +
+        '</div>'
       if (r.summary) html += '<div class="reason" style="margin-top:6px">' + esc(r.summary) + '</div>'
       if (r.error) html += '<div class="tag bad">' + esc(r.error) + '</div>'
       var steps = r.steps || []
-      if (steps.length) {
-        var rows = steps.map(function (s) {
-          var detail = ''
-          var resp = s.response || {}
-          if (s.action === 'search' && resp.searches) {
-            detail = resp.searches.map(function (x) {
-              return esc((x.query || '').slice(0, 40)) + ' [' + esc((x.engines || []).join(',')) + '] → ' + fmtNum(x.results || 0) + ' 条' + (x.errors && x.errors.length ? ' · ' + esc(String((x.errors[0] || {}).error || '')) : '')
-            }).join('<br>')
-          } else if (s.action === 'inspect' && resp.inspected) {
-            detail = resp.inspected.map(function (x) { return esc(x.id) + (x.ok ? ' 成功' : ' 失败:' + esc(x.error || '')) }).join('<br>')
-          } else if (s.action === 'finish') {
-            detail = '接受 ' + fmtNum(resp.accepted || 0) + ' · 待验证 ' + fmtNum(resp.pending || 0) + ' · 拒绝 ' + fmtNum(resp.rejected || 0)
-          } else if (s.error) {
-            detail = esc(s.error)
-          }
-          return '<tr><td>' + s.round + '</td><td>' + esc(s.action || '-') + '</td><td class="reason">' + detail + '</td><td>' + fmtNum((s.promptTokens || 0) + (s.completionTokens || 0)) + '</td><td>' + (s.cached ? '缓存' : (s.ok ? 'OK' : '失败')) + '</td></tr>'
-        }).join('')
-        html += '<table style="margin-top:8px"><thead><tr><th>轮次</th><th>动作</th><th>内容</th><th>Tokens</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      }
+      if (!steps.length) html += '<div class="reason">没有步骤记录(可能 AI 未真正调用)</div>'
+      steps.forEach(function (s) {
+        var title = '#' + s.round + ' ' + (s.action || '-') + ' · ' + (s.cached ? '缓存' : (s.ok ? 'OK' : '失败')) +
+          ' · ' + fmtNum(s.latencyMs || 0) + 'ms · ' + fmtNum((s.promptTokens || 0) + (s.completionTokens || 0)) + ' tokens'
+        html += '<details class="act-step"><summary>' + esc(title) + '</summary>'
+        if (s.request) html += '<div class="mono">请求摘要<pre>' + esc(JSON.stringify(s.request, null, 2).slice(0, 2500)) + '</pre></div>'
+        if (s.rawResponse) html += '<div class="mono">模型原始返回<pre>' + esc(String(s.rawResponse).slice(0, 5000)) + '</pre></div>'
+        if (s.response && s.response.action) html += '<div class="mono">解析后的 Action JSON<pre>' + esc(JSON.stringify(s.response.action, null, 2).slice(0, 5000)) + '</pre></div>'
+        else if (s.response) html += '<div class="mono">返回<pre>' + esc(JSON.stringify(s.response, null, 2).slice(0, 3500)) + '</pre></div>'
+        if (s.toolInput) html += '<div class="mono">工具输入<pre>' + esc(JSON.stringify(s.toolInput, null, 2).slice(0, 3500)) + '</pre></div>'
+        if (s.toolResult) html += '<div class="mono">工具真实结果<pre>' + esc(JSON.stringify(s.toolResult, null, 2).slice(0, 5000)) + '</pre></div>'
+        if (s.error) html += '<div class="tag bad">' + esc(s.error) + '</div>'
+        html += '</details>'
+      })
       html += '</div>'
     })
     return html
@@ -543,6 +892,8 @@
       stat('入库图片', fmtNum(f.imagesStored), '抓取页面 ' + fmtNum(f.pagesFetched)) +
       '</div>'
 
+    if (d.failure) html += '<div class="stall">失败/结束阶段:' + esc(d.failure.stage || '') + ' · ' + esc(d.failure.message || '') + '</div>'
+    else if (d.stage) html += '<div class="reason">当前阶段:' + esc(d.stageLabel || d.stage) + ' · ' + esc(d.stageStatus || '') + '</div>'
     html += '<dl class="kv">' +
       '<dt>原始描述</dt><dd>' + esc(c.original || '—') + '</dd>' +
       '<dt>AI 解析主体</dt><dd>' + esc((c.ai && c.ai.subject) || '—') + '</dd>' +
@@ -561,14 +912,23 @@
       return html
     }
     var rows = items.map(function (x) {
+      var ev = x.evidence || (x.reason && x.reason.admission) || null
+      var evTag = ev
+        ? '<span class="tag' + (ev.strength === 'conflict' ? ' bad' : '') + '" title="' + esc((ev.reasons || []).join(' / ')) + '">' + esc(ev.strength || '') + (ev.verified ? '·已验证' : '·未验证') + '</span>' + (ev.contradiction ? '<span class="tag bad">' + esc(ev.contradiction) + '</span>' : '')
+        : '—'
+      var insp = x.inspected
+        ? '<span class="tag">HTTP ' + esc(x.inspected.httpStatus || '') + ' · ' + esc((x.inspected.title || '').slice(0, 22)) + '</span>'
+        : '<span class="reason">未检查</span>'
+      var reasonText = ((ev && ev.reasons) || (x.reason && x.reason.reasons) || []).join(' / ') || (x.reason && x.reason.access) || ''
       return '<tr><td>' + statusPillSource(x.status) + '</td><td class="mono">' + esc(x.domain) + '</td>' +
         '<td>' + esc((x.title || '').slice(0, 60)) + '</td>' +
         '<td class="mono">' + esc((x.query || '').slice(0, 28)) + '</td>' +
         '<td>' + esc(x.engine || '') + '</td><td>' + (x.rank == null ? '—' : x.rank) + '</td>' +
         '<td>' + (x.relevance == null ? '—' : Math.round(x.relevance * 100) + '%') + '</td>' +
-        '<td class="reason">' + esc(((x.reason && x.reason.reasons) || []).join(' / ') || (x.reason && x.reason.access) || '') + '</td></tr>'
+        '<td>' + evTag + '</td><td>' + insp + '</td>' +
+        '<td class="reason">' + esc(reasonText) + '</td></tr>'
     }).join('')
-    html += '<table><thead><tr><th>状态</th><th>域名</th><th>标题</th><th>查询</th><th>来源</th><th>排名</th><th>相关度</th><th>依据</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    html += '<table><thead><tr><th>状态</th><th>域名</th><th>标题</th><th>查询</th><th>来源</th><th>排名</th><th>相关度</th><th>证据</th><th>页面检查</th><th>依据</th></tr></thead><tbody>' + rows + '</tbody></table>'
     return html
   }
 
@@ -873,7 +1233,21 @@
     es.onopen = function () { setLive(true) }
     es.onerror = function () { setLive(false) }
     es.onmessage = function () { /* 具名事件走 addEventListener */ }
-    var types = ['task:created', 'task:started', 'task:running', 'task:paused', 'task:resumed', 'task:completed', 'task:failed', 'task:cancelled', 'task:deleted', 'crawl:page-fetched', 'crawl:page-failed', 'image:discovered', 'image:downloaded', 'image:duplicate', 'image:filtered', 'crawler:stats', 'source:discovered', 'nl:task-created', 'ai:intent']
+    var types = [
+      'task:created', 'task:started', 'task:stage', 'task:running', 'task:paused', 'task:resumed',
+      'task:completed', 'task:failed', 'task:cancelled', 'task:cancelling', 'task:deleted',
+      'task:interrupted', 'task:restarted', 'task:retrying', 'task:downloading', 'task:download-summary',
+      'nl:task-created', 'nl:intent', 'nl:fallback',
+      'ai:intent', 'ai:started', 'ai:run', 'ai:skipped', 'ai:request', 'ai:response', 'ai:action',
+      'ai:decision', 'ai:search', 'ai:inspect', 'ai:inspect:start', 'ai:tool', 'ai:finish',
+      'ai:error', 'ai:budget', 'ai:rerank', 'ai:tested',
+      'search:start', 'search:end', 'search:error',
+      'source:discovered', 'source:candidate',
+      'crawl:page-fetched', 'crawl:page-failed', 'crawl:page-discovered', 'crawl:page-skipped',
+      'crawl:done', 'crawl:domain-dropped',
+      'image:discovered', 'image:filtered', 'image:review', 'image:downloaded', 'image:duplicate', 'image:download-failed',
+      'crawler:stats',
+    ]
     types.forEach(function (t) {
       es.addEventListener(t, function (ev) {
         var data = {}
@@ -887,16 +1261,28 @@
     $('#liveText').textContent = on ? '实时事件已连接' : '实时事件未连接'
   }
   var rerenderTimer = null
+  var traceTimer = null
   function onEvent(type, data) {
-    if (type.startsWith('task:')) {
-      clearTimeout(rerenderTimer)
-      rerenderTimer = setTimeout(function () {
-        if (['dashboard', 'tasks', 'taskDetail'].indexOf(state.page) >= 0) render()
-      }, 400)
+    // crawler:stats 是高频心跳,不进入活动列表,也不重置"最后活动"时间,避免掩盖真实停滞
+    if (type === 'crawler:stats') return
+    // 当前任务详情:增量更新活动流,绝不整页重绘
+    if (data && data.taskId && ACT.taskId && String(data.taskId) === String(ACT.taskId)) {
+      ingestActivity(type, data)
+      if (['ai:response', 'ai:finish', 'ai:error', 'ai:rerank', 'task:stage', 'source:candidate'].indexOf(type) >= 0) {
+        clearTimeout(traceTimer)
+        traceTimer = setTimeout(function () { loadTrace() }, 900)
+      }
       return
     }
-    if (type === 'image:downloaded' || type === 'image:duplicate') {
-      if (state.page === 'library') { /* 图片库靠手动刷新,避免滚动跳动 */ }
+    if (type.indexOf('task:') === 0) {
+      clearTimeout(rerenderTimer)
+      rerenderTimer = setTimeout(function () {
+        if (state.page === 'dashboard' || state.page === 'tasks') render()
+      }, 500)
+      return
+    }
+    if (type === 'image:downloaded' || type === 'image:duplicate' || type === 'image:filtered') {
+      // 图片库不自动重建,避免滚动位置丢失;用户手动刷新
     }
   }
 

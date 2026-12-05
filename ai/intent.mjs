@@ -123,6 +123,9 @@ export class IntentService {
       maxTokens: 700,
       temperature: 0,
       cacheKey,
+      taskId: o.taskId || null,
+      runId: o.runId || null,
+      stage: o.stage || 'intent',
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: text },

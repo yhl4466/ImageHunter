@@ -1,0 +1,550 @@
+{
+  "startedAt": "2026-12-05T07:46:49.955Z",
+  "port": 8799,
+  "prompt": "找 4 张 red panda 的高清照片,不要插画,不要 cosplay",
+  "createMs": 60,
+  "taskId": "task_a8cfee58-f1f",
+  "stages": [
+    {
+      "at": "2026-12-05T07:46:50.526Z",
+      "stage": "agent-planning",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:46:52.584Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:47:07.974Z",
+      "stage": "inspect",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:47:15.966Z",
+      "stage": "extract",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:53:33.820Z",
+      "stage": "done",
+      "status": "COMPLETED",
+      "message": ""
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "done",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_f3fea058-63f",
+    "status": "done",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "done",
+    "rounds": 2,
+    "searches": 8,
+    "inspects": 4,
+    "usage": {
+      "promptTokens": 8257,
+      "completionTokens": 962,
+      "totalTokens": 9219,
+      "calls": 2,
+      "cachedCalls": 0
+    },
+    "summary": "通过 Bing 图片搜索获得 33 个候选,已接受 4 个明确为真实红熊猫照片且尺寸达标的来源(Pixabay、野生动物摄影站、壁纸站、National Geographic),满足 4 张高清照片需求。部分图库与新闻页候选因尺寸或内容未验证放入 pending。",
+    "limitations": [
+      "Wikimedia 与 SearXNG 引擎不可用,网页搜索预算耗尽,未能补充更多可靠来源页",
+      "部分候选图片宽高与格式未逐一验证,仅依据标题与 URL 推断",
+      "Alamy 等付费图库候选未验证具体图片尺寸"
+    ],
+    "mode": "ai",
+    "error": null,
+    "elapsedMs": 24090,
+    "accepted": 4,
+    "pending": 28,
+    "rejected": 1,
+    "candidates": 33,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 2,
+    "promptVersion": "search-agent/3.4",
+    "promptHash": "1d85db437537e8be"
+  },
+  "usage": {
+    "calls": 3,
+    "apiCalls": 2,
+    "cachedCalls": 1,
+    "promptTokens": 8257,
+    "completionTokens": 962,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1939,
+        "completionTokens": 205
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0
+      },
+      {
+        "stage": "refine",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 6318,
+        "completionTokens": 757
+      }
+    ]
+  },
+  "runs": 1,
+  "activities": 226,
+  "aiSteps": 4,
+  "discoveries": {
+    "counts": {
+      "restricted": 2,
+      "accept": 2,
+      "pending": 28,
+      "reject": 1
+    },
+    "funnel": {
+      "candidates": 33,
+      "accepted": 2,
+      "pending": 28,
+      "rejected": 1,
+      "rateLimited": 0,
+      "restricted": 2,
+      "unreachable": 0,
+      "seeds": 4,
+      "pagesFetched": 5,
+      "imagesStored": 4
+    },
+    "failure": null,
+    "fallbackReason": null
+  },
+  "assets": {
+    "total": 4,
+    "counts": {
+      "total": 4,
+      "passed": 1,
+      "review": 3,
+      "filtered": 0
+    }
+  },
+  "downloads": [],
+  "errors": [],
+  "logsTail": "ImageHunter v3.4.0 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n",
+  "health": {},
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:red panda",
+    "runId": "run_f3fea058-63f",
+    "errorMessage": null,
+    "stageStartedAt": "2026-12-05T07:53:33.407Z"
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 0
+  },
+  "activityTypes": {
+    "task:created": 1,
+    "task:stage": 12,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 2,
+    "ai:response": 2,
+    "ai:action": 2,
+    "ai:decision": 6,
+    "search:start": 8,
+    "search:end": 8,
+    "ai:search": 4,
+    "ai:tool": 1,
+    "ai:inspect:start": 4,
+    "ai:inspect": 4,
+    "source:candidate": 33,
+    "ai:finish": 1,
+    "source:discovered": 1,
+    "task:running": 1,
+    "crawl:page-discovered": 110,
+    "task:started": 1,
+    "crawl:page-failed": 2,
+    "image:discovered": 6,
+    "image:review": 3,
+    "crawl:page-fetched": 5,
+    "image:filtered": 2,
+    "image:download-failed": 1,
+    "crawl:done": 1,
+    "task:completed": 1
+  },
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "search": [
+        "red panda high resolution photo",
+        "red panda wildlife photography",
+        "小熊猫 高清 照片",
+        "red panda Ailurus fulgens photo"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "finish",
+      "search": []
+    }
+  ],
+  "assetSamples": [
+    {
+      "id": "fc771b3149ef25b78614",
+      "imageUrl": "https://images.wallpaperscraft.com/image/single/red_panda_wildlife_animal_851662_3840x2400.jpg",
+      "sourcePage": "https://wallpaperscraft.com/download/red_panda_wildlife_animal_851662/3840x2400",
+      "relevance": 0.59,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "failed",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "fa20a99a84835dcfcb00",
+      "imageUrl": "https://wallpaperscraft.com/public/img/general/icons/google.svg",
+      "sourcePage": "https://wallpaperscraft.com/download/red_panda_wildlife_animal_851662/3840x2400",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "SVG",
+      "localPath": null
+    },
+    {
+      "id": "eaa2341eb3a7c6140d81",
+      "imageUrl": "https://wallpaperscraft.com/public/img/general/icons/app.svg",
+      "sourcePage": "https://wallpaperscraft.com/download/red_panda_wildlife_animal_851662/3840x2400",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "SVG",
+      "localPath": null
+    },
+    {
+      "id": "fde480fa19d1a5f3aac2",
+      "imageUrl": "https://i.natgeofe.com/k/63b1a8a7-0081-493e-8b53-81d01261ab5d/red-panda-full-body_16x9.jpg?w=1200",
+      "sourcePage": "https://kids.nationalgeographic.com/animals/mammals/facts/red-panda",
+      "relevance": 0.53,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    }
+  ],
+  "eventsSample": [
+    {
+      "type": "ai:action",
+      "stage": "agent-planning",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:46:51.835Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:46:51.859Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:46:52.284Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[wikimedia] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:47:02.430Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda high resolution photo」完成:10 条结果,6 个新候选",
+      "at": "2026-12-05T07:47:02.433Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:47:02.450Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 1",
+      "at": "2026-12-05T07:47:02.958Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing_all] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:47:02.991Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda wildlife photography」完成:20 条结果,11 个新候选",
+      "at": "2026-12-05T07:47:02.993Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:47:03.314Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[so360] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:47:03.521Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「小熊猫 高清 照片」完成:20 条结果,16 个新候选",
+      "at": "2026-12-05T07:47:03.523Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda Ailurus fulgens photo」完成:0 条结果,0 个新候选",
+      "at": "2026-12-05T07:47:03.527Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:finish",
+      "at": "2026-12-05T07:47:07.561Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:HTTP 403",
+      "at": "2026-12-05T07:47:09.601Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /photography-tours/red-panda-india/",
+      "at": "2026-12-05T07:47:10.307Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Download wallpaper 3840x2400 red panda, wildlife, animal, glance 4k ultra hd 16:10 hd background · 图片 5 · 链接 87",
+      "at": "2026-12-05T07:47:12.046Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Red Panda | National Geographic Kids · 图片 10 · 链接 50",
+      "at": "2026-12-05T07:47:14.478Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda Animal Cute Wild - Free photo on Pixabay - Pixabay",
+      "at": "2026-12-05T07:47:14.488Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda Photography Tours - India Wildlife Photo Safaris",
+      "at": "2026-12-05T07:47:14.490Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Download wallpaper 3840x2400 red panda, wildlife, animal, glance 4k ...",
+      "at": "2026-12-05T07:47:14.492Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda | National Geographic Kids",
+      "at": "2026-12-05T07:47:14.494Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Happy red panda hi-res stock photography and images - Alamy",
+      "at": "2026-12-05T07:47:14.495Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:900+ Free Støbejern Pande & Red Panda Photos - Pixabay",
+      "at": "2026-12-05T07:47:14.497Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:The head of a red panda with reddish fur, white face markings and ...",
+      "at": "2026-12-05T07:47:14.498Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:In Myanmar’s Kachin state, local red panda conservation faces trials ...",
+      "at": "2026-12-05T07:47:14.500Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Meer dan 20.000 gratis afbeeldingen van Vakantie Panda en Rode Panda ...",
+      "at": "2026-12-05T07:47:14.502Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Pandas Are Paying for the Rare Earth Boom - Wildlife Nomads",
+      "at": "2026-12-05T07:47:14.503Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:100,000+ Free Red-Panda & Red Panda Images - Pixabay",
+      "at": "2026-12-05T07:47:14.506Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:red panda, red panda on tree, tree branch, wildlife photography, cute ...",
+      "at": "2026-12-05T07:47:14.508Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Portrait - Francis J Taylor Photography",
+      "at": "2026-12-05T07:47:14.510Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Photography Tour - Singalilia National Park-wildlife Saferi India",
+      "at": "2026-12-05T07:47:14.511Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Portrait - Francis J Taylor Photography",
+      "at": "2026-12-05T07:47:14.513Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Premium AI Image | red panda wildlife photography",
+      "at": "2026-12-05T07:47:14.515Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:新年情头可爱高清摄影图片-新年情头可爱高清摄影作品-千库网",
+      "at": "2026-12-05T07:47:14.516Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:春熙路熊猫图片_春熙路熊猫素材_春熙路熊猫高清图片_摄图网图片下载_第258页",
+      "at": "2026-12-05T07:47:14.518Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:黑眼圈熊猫图片_黑眼圈熊猫素材_黑眼圈熊猫高清图片_摄图网图片下载_第264页",
+      "at": "2026-12-05T07:47:14.520Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:一组超级可爱的小熊猫图片欣赏 - 儿童画简笔画图片 - 哇图网",
+      "at": "2026-12-05T07:47:14.523Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:爬墙熊猫图片_爬墙熊猫素材_爬墙熊猫高清图片_摄图网图片下载_第261页",
+      "at": "2026-12-05T07:47:14.547Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:熊猫 - 高清图片，堆糖，美图壁纸兴趣社区",
+      "at": "2026-12-05T07:47:14.550Z"
+    }
+  ]
+}

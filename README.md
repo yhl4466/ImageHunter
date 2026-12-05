@@ -1,8 +1,8 @@
-# ImageHunter 3.3 · 自然语言驱动的图片采集工作站
+# ImageHunter 3.4 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-80%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-90%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -15,6 +15,26 @@
 
 AI 只负责理解意图与生成搜索策略;真正的抓取、解析、筛选、下载仍然由传统爬虫内核完成。
 原有的多源搜索、手动 URL 采集、任务管理、SSE 实时更新全部保留。
+
+## 〇、3.4 专项修复(AI 真实运行 / 任务生命周期 / 可观测性)
+
+3.3 的 AI Search Agent 在独立测试里能跑,但真实服务器初始化时会被一个错误条件(`!this.searchFn`)静默关闭。3.4 修复了这条生产路径,并把整条任务链路改成"先建任务、后台执行、全程可观测":
+
+| 问题 | 3.4 的处理 |
+| --- | --- |
+| AI 配置了却不运行 | `searchFn` 只作为规则降级来源,绝不参与 AI 启动判断;真实服务器回归测试验证模型请求、Action 解析与工具调用 |
+| 搜索结束才建任务 | 创建接口 100ms 级返回 Task ID,需求解析/AI 搜索/搜索/检查/审核/爬虫/筛选/下载全部在后台流水线执行 |
+| 只有一个 RUNNING | 任务状态与阶段分开持久化(需求解析、AI 规划、搜索、检查、来源审核、爬虫、提取、筛选、下载、无来源、无有效图片、待复核、中断等) |
+| 界面长时间不动 | 任务详情新增实时活动流:每轮模型请求/返回、原始 Action、逐引擎搜索开始/结束、网页检查、候选准入、抓取与下载;阶段时长与"最后活动"实时计算,长时间无活动显示停滞提示 |
+| 事件只在内存 | 所有活动写入 `task_activities` 表,eventId 为数据库自增主键;刷新、断线、重启后按 id 补齐,支持分页与归档 |
+| 模型输出不透明 | `ai_runs`/`ai_steps` 保存 Provider、模型、Task ID、Run ID、阶段、轮次、tokens、延迟、缓存、原始响应、解析后的 Action、工具输入与真实结果、Prompt 版本与哈希 |
+| 网页检查是装饰 | 检查到的标题/描述/正文/标签/图片 alt 进入实体证据;摘要命中但页面未确认只能待验证;页面与摘要矛盾会明确标记 |
+| AI 拒绝后静默凑数 | 仅 AI 未配置/技术故障且用户允许时才降级规则搜索;AI 正常完成但没有合格来源时明确进入"没有合格来源",不启动旧搜索 |
+| 图片库混杂 | 正式图片库/待复核/拒绝记录三层保留,默认只展示通过相关性+质量筛选的图片,诊断表展示证据强度、是否已验证、页面检查结果与拒绝原因 |
+| 中断任务显示完成 | 重启时爬虫阶段可续跑;AI 阶段标记 INTERRUPTED 并保留最后阶段,必须由用户恢复或重新执行 |
+
+更完整的交付说明与真实端到端证据见 [docs/ACCEPTANCE-3.4.md](docs/ACCEPTANCE-3.4.md)。
+
 
 ## 一、3.0 新增能力
 
@@ -55,7 +75,7 @@ npm start          # http://127.0.0.1:8787
 测试:
 
 ```bash
-npm test           # node --test "tests/*.test.mjs"  —— 49 项
+npm test           # node --test "tests/*.test.mjs"  —— 90 项
 ```
 
 ## 三、三种 AI 运行模式

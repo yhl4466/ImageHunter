@@ -47,7 +47,10 @@ function tools(itemsByEngine, inspected) {
   return {
     engines: { web: ['bing-web'], image: ['bing'] },
     search: async (mode, engine, q) => ({ ok: true, id: engine, ms: 1, items: (itemsByEngine(engine, q) || []) }),
-    inspect: async () => ({ ok: true, title: 'inspected', description: '', text: '页面正文', images: Number(inspected || 3), links: 5 }),
+    // 3.4:网页检查结果会参与主体证据;mock 必须像真实页面一样返回可验证的标题/正文
+    inspect: async (url) => (url.indexOf('a.example') >= 0
+      ? { ok: true, title: '伊蕾娜 魔女之旅 插画', description: '伊蕾娜 插画合集', text: '伊蕾娜 魔女之旅 同人插画作品页面', images: Number(inspected || 3), links: 5 }
+      : { ok: true, title: 'Elaina sketch', description: 'latin only', text: 'Elaina sketch page', images: Number(inspected || 3), links: 5 }),
   }
 }
 

@@ -124,13 +124,14 @@ export class AIConfigStore {
 
   recordUsage(entry) {
     this.db.prepare(
-      'INSERT INTO ai_usage (provider_id, purpose, ok, prompt_tokens, completion_tokens, latency_ms, error, created_at, task_id, stage, round, cached) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO ai_usage (provider_id, purpose, ok, prompt_tokens, completion_tokens, latency_ms, error, created_at, task_id, stage, round, cached, run_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
       entry.providerId || null, entry.purpose || null, entry.ok ? 1 : 0,
       Number(entry.promptTokens || 0), Number(entry.completionTokens || 0),
       Number(entry.latencyMs || 0), entry.error ? String(entry.error).slice(0, 300) : null,
       new Date().toISOString(), entry.taskId || null, entry.stage || null,
-      entry.round == null ? null : Number(entry.round), entry.cached ? 1 : 0
+      entry.round == null ? null : Number(entry.round), entry.cached ? 1 : 0,
+      entry.runId || null
     )
   }
 
@@ -141,10 +142,13 @@ export class AIConfigStore {
       'FROM ai_usage'
     ).get()
     const byProvider = this.db.prepare(
-      'SELECT provider_id, COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS pt, COALESCE(SUM(completion_tokens),0) AS ct FROM ai_usage GROUP BY provider_id'
-    ).all().map((r) => ({ providerId: r.provider_id, calls: Number(r.calls), promptTokens: Number(r.pt), completionTokens: Number(r.ct) }))
+      'SELECT provider_id, COUNT(*) AS calls, SUM(CASE WHEN cached = 0 THEN 1 ELSE 0 END) AS apiCalls, COALESCE(SUM(prompt_tokens),0) AS pt, COALESCE(SUM(completion_tokens),0) AS ct FROM ai_usage GROUP BY provider_id'
+    ).all().map((r) => ({ providerId: r.provider_id, calls: Number(r.calls), apiCalls: Number(r.apiCalls || 0), promptTokens: Number(r.pt), completionTokens: Number(r.ct) }))
+    const cachedRow = this.db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE cached = 1').get()
     return {
       calls: Number(row.calls || 0),
+      apiCalls: Number(row.calls || 0) - Number(cachedRow.n || 0),
+      cachedCalls: Number(cachedRow.n || 0),
       okCalls: Number(row.okCalls || 0),
       failedCalls: Number(row.calls || 0) - Number(row.okCalls || 0),
       promptTokens: Number(row.promptTokens || 0),
@@ -155,9 +159,15 @@ export class AIConfigStore {
 
   taskUsage(taskId) {
     const row = this.db.prepare('SELECT COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS pt, COALESCE(SUM(completion_tokens),0) AS ct FROM ai_usage WHERE task_id = ?').get(String(taskId))
-    const byStage = this.db.prepare('SELECT stage, COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS pt, COALESCE(SUM(completion_tokens),0) AS ct FROM ai_usage WHERE task_id = ? GROUP BY stage').all(String(taskId))
-      .map((r) => ({ stage: r.stage || 'unknown', calls: Number(r.calls), promptTokens: Number(r.pt), completionTokens: Number(r.ct) }))
-    return { calls: Number(row.calls || 0), promptTokens: Number(row.pt || 0), completionTokens: Number(row.ct || 0), byStage }
+    const byStage = this.db.prepare('SELECT stage, COUNT(*) AS calls, SUM(CASE WHEN cached = 0 THEN 1 ELSE 0 END) AS apiCalls, COALESCE(SUM(prompt_tokens),0) AS pt, COALESCE(SUM(completion_tokens),0) AS ct FROM ai_usage WHERE task_id = ? GROUP BY stage').all(String(taskId))
+      .map((r) => ({ stage: r.stage || 'unknown', calls: Number(r.calls), apiCalls: Number(r.apiCalls || 0), promptTokens: Number(r.pt), completionTokens: Number(r.ct) }))
+    const cachedRow = this.db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE task_id = ? AND cached = 1').get(String(taskId))
+    return {
+      calls: Number(row.calls || 0),
+      apiCalls: Number(row.calls || 0) - Number(cachedRow.n || 0),
+      cachedCalls: Number(cachedRow.n || 0),
+      promptTokens: Number(row.pt || 0), completionTokens: Number(row.ct || 0), byStage,
+    }
   }
 
   cacheGet(key) {

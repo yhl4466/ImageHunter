@@ -102,7 +102,7 @@ export class AssetStore {
     if (o.minRelevance) { where.push('COALESCE(relevance, 0) >= ?'); params.push(Number(o.minRelevance)) }
     if (!ignoreStatus) {
       if (o.passedOnly) where.push("filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '')")
-      if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
+      if (o.filteredOnly) where.push("filtered_reason IS NOT NULL AND (review_flag IS NULL OR review_flag = '')")
       if (o.reviewFlag) { where.push('review_flag = ?'); params.push(String(o.reviewFlag)) }
     }
     return { where, params }
@@ -114,7 +114,7 @@ export class AssetStore {
     const sql = 'SELECT COUNT(*) AS total, ' +
       "SUM(CASE WHEN filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '') THEN 1 ELSE 0 END) AS passed, " +
       "SUM(CASE WHEN review_flag = 'low-confidence' THEN 1 ELSE 0 END) AS review, " +
-      'SUM(CASE WHEN filtered_reason IS NOT NULL THEN 1 ELSE 0 END) AS filtered ' +
+      "SUM(CASE WHEN filtered_reason IS NOT NULL AND (review_flag IS NULL OR review_flag = '') THEN 1 ELSE 0 END) AS filtered " +
       'FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
     const r = this.db.prepare(sql).get(...params)
     return { total: Number(r.total || 0), passed: Number(r.passed || 0), review: Number(r.review || 0), filtered: Number(r.filtered || 0) }

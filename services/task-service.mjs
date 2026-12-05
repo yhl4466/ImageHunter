@@ -10,6 +10,7 @@ import { LogStore } from '../storage/logs.mjs'
 import { SourceStore } from '../storage/sources.mjs'
 import { normalizeUrl, hostOf, withinScope } from '../core/url-utils.mjs'
 import { scoreAsset } from '../core/relevance.mjs'
+import { TASK_STAGE, STAGE_STATUS, stageLabel, CRAWL_STAGES, TERMINAL_STAGES } from './task-stages.mjs'
 
 /** 低置信 + 明显的站点装饰资源(头像/图标/logo/占位/字体)不进入待复核 */
 export function isUiChromeAsset(asset) {
@@ -37,7 +38,9 @@ export function normalizeConfig(raw, mode) {
   c.seedUrls = Array.from(new Set(cleaned))
   c.mode = mode || c.mode || 'site'
 
-  if ((c.mode === 'site' || c.mode === 'multi' || c.mode === 'monitor' || c.mode === 'auto') && !c.seedUrls.length) {
+  // auto 任务允许"先建任务、后由 AI 搜索补种子";手动任务仍要求种子
+  const needsSeeds = c.mode === 'site' || c.mode === 'multi' || c.mode === 'monitor'
+  if ((needsSeeds || (c.mode === 'auto' && !c.pendingSources)) && !c.seedUrls.length) {
     throw new Error('至少需要一个合法的种子 URL(http/https)')
   }
   if (c.seedUrls.length > 50) throw new Error('种子 URL 最多 50 个')
@@ -101,15 +104,20 @@ export class TaskService {
     this.lastSave = new Map()
     this.onDownload = o.onDownload || null
     this.proxyProvider = o.proxyProvider || null
+    this._stageOf = new Map()
+    this.externalWorker = o.externalWorker || null
+    this.downloadStats = o.downloadStats || null
   }
 
   createTask({ name, mode, config, autoStart, prompt, intent }) {
     const m = TASK_MODES.includes(mode) ? mode : 'site'
     const cfg = normalizeConfig(Object.assign({}, config, { mode: m }), m)
     const task = this.tasks.create({ name, mode: m, config: cfg, status: TASK_STATUS.CREATED, prompt, intent })
-    this._emit('task:created', { taskId: task.id, task: this.publicTask(task) })
+    this.tasks.setStage(task.id, TASK_STAGE.CREATED, { stageStatus: STAGE_STATUS.DONE })
+    this._stageOf.set(task.id, TASK_STAGE.CREATED)
+    this._emit('task:created', { taskId: task.id, task: this.publicTask(this.tasks.get(task.id)), stage: TASK_STAGE.CREATED, message: '任务已创建' })
     if (autoStart) this.start(task.id).catch(() => {})
-    return this.publicTask(task)
+    return this.publicTask(this.tasks.get(task.id))
   }
 
   publicTask(task) {
@@ -120,6 +128,10 @@ export class TaskService {
       createdAt: task.createdAt,
       startedAt: task.startedAt, completedAt: task.completedAt,
       updatedAt: task.updatedAt, errorMessage: task.errorMessage,
+      stage: task.stage || null, stageLabel: task.stage ? stageLabel(task.stage) : null,
+      stageStatus: task.stageStatus || null, stageStartedAt: task.stageStartedAt || null,
+      stageUpdatedAt: task.stageUpdatedAt || null, runId: task.runId || null,
+      fallbackReason: task.fallbackReason || null,
       running: this.runners.has(task.id),
     }
   }
@@ -128,12 +140,17 @@ export class TaskService {
     return this.tasks.list(opts).map((t) => this.publicTask(t))
   }
 
+  /** 更新任务元数据(名称/意图/配置/runId);阶段更新走 setStage */
+  update(id, patch) {
+    return this.publicTask(this.tasks.update(id, patch || {}))
+  }
+
   getTask(id) {
     return this.publicTask(this.tasks.get(id))
   }
 
-  _emit(type, data) {
-    if (this.events) this.events.publish(type, data)
+  _emit(type, data, opts) {
+    if (this.events) this.events.publish(type, data, opts)
   }
 
   _log(entry) {
@@ -141,28 +158,134 @@ export class TaskService {
   }
 
   _hookEvents(task, crawler) {
+    const self = this
     return (type, data) => {
-      this._emit(type, data)
-      if (type === 'crawl:page-failed') {
-        this._log({ taskId: task.id, url: data.url, level: 'warn', eventType: type, message: data.error || data.reason || ('HTTP ' + data.status) })
+      const d = data || {}
+      const now = Date.now()
+      const stage = d.stage || (type.indexOf('image:') === 0 ? TASK_STAGE.EXTRACT : (type.indexOf('crawl:') === 0 ? TASK_STAGE.CRAWL : null))
+      const payload = Object.assign({}, d, { taskId: task.id })
+      if (stage) payload.stage = stage
+      if (type === 'crawl:page-fetched') {
+        payload.message = '抓取成功 ' + (d.url || '') + (d.depth == null ? '' : ' · 深度 ' + d.depth) + (d.images == null ? '' : ' · 新图片 ' + d.images)
+        payload.ok = true
+        this._log({ taskId: task.id, url: d.url, level: 'info', eventType: type, message: '抓取成功,发现图片 ' + (d.images || 0) + ' 张' })
+      } else if (type === 'crawl:page-failed') {
+        payload.message = '抓取失败 ' + (d.url || '') + ' · ' + (d.error || d.reason || ('HTTP ' + d.status))
+        payload.ok = false
+        payload.error = d.error || d.reason || (d.status ? 'HTTP ' + d.status : null)
+        this._log({ taskId: task.id, url: d.url, level: 'warn', eventType: type, message: d.error || d.reason || ('HTTP ' + d.status) })
         try {
-          const status = data.reason === 'robots' ? 'restricted'
-            : (data.status === 401 || data.status === 403 ? 'restricted'
-              : (data.status === 429 ? 'rate-limited' : 'unreachable'))
-          this.discoveries && this.discoveries.updateStatus(task.id, data.url, status, data.error || data.reason || ('HTTP ' + data.status))
+          const status = d.reason === 'robots' ? 'restricted'
+            : (d.status === 401 || d.status === 403 ? 'restricted'
+              : (d.status === 429 ? 'rate-limited' : 'unreachable'))
+          this.discoveries && this.discoveries.updateStatus(task.id, d.url, status, d.error || d.reason || ('HTTP ' + d.status))
         } catch { /* 诊断信息失败不影响抓取 */ }
-      } else if (type === 'crawl:page-fetched') {
-        this._log({ taskId: task.id, url: data.url, level: 'info', eventType: type, message: '抓取成功,发现图片 ' + (data.images || 0) + ' 张' })
+      } else if (type === 'crawl:page-discovered') {
+        payload.message = '发现新页面 ' + (d.url || '') + (d.reason ? '(' + d.reason + ')' : '')
+      } else if (type === 'crawl:page-skipped') {
+        payload.message = '页面与主体无关,跳过 ' + (d.url || '')
+        payload.status = 'skipped'
+      } else if (type === 'image:discovered') {
+        const a = d.asset || {}
+        payload.message = '发现图片 ' + (a.imageUrl || '') + (d.page ? ' @ ' + d.page : '')
+        payload.objectId = a.imageUrl || null
+        payload.ok = true
+        payload.status = 'ok'
+        this._enterStage(task.id, TASK_STAGE.EXTRACT, '正在提取图片')
+      } else if (type === 'image:filtered') {
+        payload.message = '图片被过滤:' + (d.reason || '')
+        payload.ok = false
+        payload.status = 'filtered'
+        this._enterStage(task.id, TASK_STAGE.FILTER, '正在筛选图片')
+      } else if (type === 'image:review') {
+        payload.message = '图片证据不足,进入待复核:' + (d.reason || '')
+        payload.ok = null
+        payload.status = 'pending'
+        this._enterStage(task.id, TASK_STAGE.FILTER, '正在筛选图片')
+      } else if (type === 'crawl:done') {
+        payload.message = '抓取结束 ' + (d.reason || '')
       } else if (type.startsWith('task:')) {
         this._log({ taskId: task.id, level: 'info', eventType: type, message: type })
       }
-      const now = Date.now()
+      if (type === 'crawler:stats') {
+        // 心跳事件:广播但不落库,避免活动表被统计快照淹没
+        this._emit(type, payload, { persist: false })
+      } else {
+        this._emit(type, payload)
+      }
       const last = this.lastSave.get(task.id) || 0
       if (now - last > 1500 || type.startsWith('task:')) {
         this.lastSave.set(task.id, now)
         try { this.tasks.update(task.id, { stats: crawler.snapshot() }) } catch { /* ignore */ }
       }
     }
+  }
+
+  /** 只在阶段还在爬虫早期时推进,避免完成后再被图片事件拉回 */
+  _enterStage(taskId, stage, message) {
+    const cur = this._stageOf.get(taskId)
+    const order = [TASK_STAGE.CREATED, TASK_STAGE.INTAKE, TASK_STAGE.INTENT, TASK_STAGE.AGENT_PLANNING, TASK_STAGE.SEARCH,
+      TASK_STAGE.CANDIDATES, TASK_STAGE.INSPECT, TASK_STAGE.REFINE, TASK_STAGE.SOURCE_REVIEW, TASK_STAGE.CRAWL,
+      TASK_STAGE.EXTRACT, TASK_STAGE.FILTER, TASK_STAGE.DOWNLOAD]
+    const ci = order.indexOf(cur)
+    const ni = order.indexOf(stage)
+    if (ci >= 0 && ni >= 0 && ni <= ci) return
+    this.setStage(taskId, stage, { message: message || stageLabel(stage) })
+  }
+
+  /** 统一阶段入口:落库 + 发 task:stage 事件 */
+  setStage(id, stage, opts) {
+    const o = opts || {}
+    const prev = this.tasks.get(id)
+    if (!prev) return null
+    const task = this.tasks.setStage(id, stage, o)
+    this._stageOf.set(String(id), stage)
+    const elapsed = prev.stageStartedAt ? Math.max(0, Date.now() - Date.parse(prev.stageStartedAt)) : null
+    this._emit('task:stage', {
+      taskId: String(id), stage, stageLabel: stageLabel(stage),
+      status: o.stageStatus || STAGE_STATUS.RUNNING,
+      message: o.message || ('进入阶段:' + stageLabel(stage)),
+      previousStage: prev.stage || null,
+      durationMs: elapsed,
+      taskStatus: task ? task.status : undefined,
+    })
+    return task
+  }
+
+  /** 下载/去重等图片事件由下载服务回调进来,保证阶段与活动一致 */
+  noteImageEvent(type, data) {
+    const d = data || {}
+    if (!d.taskId) return
+    const t = this.tasks.get(d.taskId)
+    if (!t) return
+    if (t.status === TASK_STATUS.COMPLETED || t.status === TASK_STATUS.FAILED || t.status === TASK_STATUS.CANCELLED) return
+    if (type === 'image:downloaded' || type === 'image:duplicate') this._enterStage(d.taskId, TASK_STAGE.DOWNLOAD, '正在下载图片')
+  }
+
+  cancelTask(id) {
+    const r = this.runners.get(id)
+    if (r) { r.crawler.cancel(); return this.getTask(id) }
+    this.tasks.setStage(id, TASK_STAGE.CANCELLED, { status: TASK_STATUS.CANCELLED, stageStatus: STAGE_STATUS.SKIPPED, errorMessage: '用户取消' })
+    this._emit('task:cancelled', { taskId: id, stage: TASK_STAGE.CANCELLED })
+    return this.getTask(id)
+  }
+
+  /** 服务关闭/崩溃恢复辅助:标记所有仍在执行的任务为中断,保留最后阶段 */
+  markInterrupted(reason) {
+    const out = []
+    for (const [id, r] of this.runners) {
+      try {
+        const t = this.tasks.get(id)
+        if (!t || t.status === TASK_STATUS.COMPLETED || t.status === TASK_STATUS.CANCELLED) continue
+        this.tasks.setStage(id, t.stage || TASK_STAGE.INTERRUPTED, {
+          status: TASK_STATUS.INTERRUPTED, stageStatus: STAGE_STATUS.INTERRUPTED,
+          errorMessage: String(reason || '服务停止时任务仍在执行') + '(最后阶段:' + stageLabel(t.stage) + ')',
+        })
+        this._emit('task:interrupted', { taskId: id, stage: t.stage, reason: String(reason || '服务停止') })
+        out.push(id)
+      } catch { /* ignore */ }
+    }
+    return out
   }
 
   async _buildCrawler(task) {
@@ -264,6 +387,9 @@ export class TaskService {
     const task = this.tasks.get(id)
     if (!task) throw Object.assign(new Error('任务不存在'), { statusCode: 404 })
     if (this.runners.has(id)) return this.getTask(id)
+    if (!(task.config.seedUrls || []).length && !this.urls.loadByTask(id).length) {
+      throw Object.assign(new Error('任务还没有通过准入的来源,无法开始抓取'), { statusCode: 409 })
+    }
     this._starting = this._starting || new Set()
     if (this._starting.has(id)) return this.getTask(id)
     this._starting.add(id)
@@ -274,22 +400,74 @@ export class TaskService {
     } finally {
       this._starting.delete(id)
     }
-    this.tasks.setStatus(id, TASK_STATUS.RUNNING)
-    this._emit('task:running', { taskId: id })
+    this._stageOf.set(id, TASK_STAGE.CRAWL)
+    this.setStage(id, TASK_STAGE.CRAWL, {
+      status: TASK_STATUS.RUNNING,
+      message: '开始采集 ' + (task.config.seedUrls || []).length + ' 个已准入来源',
+    })
+    this._emit('task:running', { taskId: id, stage: TASK_STAGE.CRAWL, message: '任务开始执行' })
 
     const promise = crawler.start()
       .then((stats) => {
         const cancelled = crawler.state === 'cancelled'
         const failed = crawler.stopReason && String(crawler.stopReason).startsWith('error:')
-        const status = cancelled ? TASK_STATUS.CANCELLED : failed ? TASK_STATUS.FAILED : TASK_STATUS.COMPLETED
+        const current = this.tasks.get(id)
+        if (current && current.status === TASK_STATUS.INTERRUPTED) {
+          // 服务关闭时已标记中断,不能被收尾逻辑覆盖成"已取消"
+          this._emit('task:interrupted', { taskId: id, stage: current.stage, message: '服务关闭,任务保持中断状态' })
+          return stats
+        }
+        const counts = (() => { try { return this.assets.statusCounts({ taskId: id }) } catch { return { total: 0, passed: 0, review: 0, filtered: 0 } } })()
+        let status = cancelled ? TASK_STATUS.CANCELLED : failed ? TASK_STATUS.FAILED : TASK_STATUS.COMPLETED
+        let stage = TASK_STAGE.DONE
+        let message = '任务完成'
+        let downloadInfo = null
+        if (cancelled) { stage = TASK_STAGE.CANCELLED; message = '任务已取消' }
+        else if (failed) { stage = TASK_STAGE.FAILED; message = '任务失败:' + String(crawler.stopReason).slice(0, 200) }
+        else if (counts.total === 0) { stage = TASK_STAGE.NO_IMAGES; message = '抓取结束,但没有提取到任何图片' }
+        else if (counts.passed === 0 && counts.review > 0) { stage = TASK_STAGE.REVIEW; message = '没有通过筛选的图片,' + counts.review + ' 张等待人工复核' }
+        else if (counts.passed === 0) { stage = TASK_STAGE.NO_IMAGES; message = '有 ' + counts.total + ' 张候选,但全部未通过相关性/质量筛选' }
+        else {
+          try { downloadInfo = this.downloadStats ? this.downloadStats(id) : null } catch { downloadInfo = null }
+          const pendingDownload = !!(downloadInfo && (downloadInfo.active > 0 || downloadInfo.queued > 0)) && !!(task.config && task.config.autoDownload)
+          if (pendingDownload) {
+            // 爬虫结束但下载队列仍在运行:保持 RUNNING,下载全部结束后再 finalize
+            status = TASK_STATUS.RUNNING
+            stage = TASK_STAGE.DOWNLOAD
+            message = '爬取完成,正在下载图片(进行 ' + downloadInfo.active + ' · 排队 ' + downloadInfo.queued + ')'
+          } else {
+            let downloaded = 0
+            try { downloaded = this.assets.stats(id).downloaded || 0 } catch { downloaded = 0 }
+            const target = Number((task.config && task.config.downloadLimit) || 0) || 0
+            downloadInfo = { downloaded, target }
+            message = '任务完成:通过筛选 ' + counts.passed + ' 张,待复核 ' + counts.review + ' 张,被过滤 ' + counts.filtered + ' 张;已下载 ' + downloaded + ' 张' + (target ? '(目标 ' + target + ')' : '')
+          }
+        }
         try {
           this.tasks.update(id, {
-            status,
-            stats: Object.assign({}, stats, { stopReason: crawler.stopReason }),
+            stats: Object.assign({}, stats, { stopReason: crawler.stopReason, assetCounts: counts }),
             errorMessage: failed ? String(crawler.stopReason).slice(0, 300) : undefined,
           })
+          this.tasks.setStage(id, stage, {
+            status,
+            stageStatus: cancelled || failed ? STAGE_STATUS.FAILED : (status === TASK_STATUS.RUNNING ? STAGE_STATUS.RUNNING : STAGE_STATUS.DONE),
+            message,
+          })
         } catch { /* 数据库可能已关闭,不影响收尾 */ }
-        this._emit(failed ? 'task:failed' : cancelled ? 'task:cancelled' : 'task:completed', { taskId: id, stats })
+        this._stageOf.set(id, stage)
+        if (status === TASK_STATUS.RUNNING && stage === TASK_STAGE.DOWNLOAD) {
+          this._emit('task:downloading', { taskId: id, stats, stage, status, counts, downloads: downloadInfo, message })
+          // 竞态兜底:下载可能恰好在"检查队列"和"进入下载阶段"之间完成
+          try {
+            const again = this.downloadStats ? this.downloadStats(id) : null
+            if (again && !again.active && !again.queued) setTimeout(() => this.finalizeDownloads(id), 50)
+          } catch { /* ignore */ }
+        } else {
+          this._emit(failed ? 'task:failed' : cancelled ? 'task:cancelled' : 'task:completed', {
+            taskId: id, stats, stage, status,
+            counts, message, downloads: downloadInfo, error: failed ? String(crawler.stopReason).slice(0, 300) : undefined,
+          })
+        }
         return stats
       })
       .catch((err) => {
@@ -307,8 +485,48 @@ export class TaskService {
     const r = this.runners.get(id)
     if (!r) throw Object.assign(new Error('任务未在运行'), { statusCode: 409 })
     r.crawler.pause()
-    this.tasks.setStatus(id, TASK_STATUS.PAUSED)
-    this._emit('task:paused', { taskId: id })
+    const cur = this.tasks.get(id)
+    this.tasks.setStage(id, (cur && cur.stage) || TASK_STAGE.CRAWL, {
+      status: TASK_STATUS.PAUSED, stageStatus: STAGE_STATUS.PAUSED, message: '用户暂停',
+    })
+    this._emit('task:paused', { taskId: id, stage: cur && cur.stage, message: '任务已暂停' })
+    return this.getTask(id)
+  }
+
+  /** 下载队列排空:补齐最终任务状态与"已下载 X/目标 N",避免完成消息停在 0 */
+  finalizeDownloads(id) {
+    const task = this.tasks.get(id)
+    if (!task) return null
+    if (task.status === TASK_STATUS.CANCELLED || task.status === TASK_STATUS.FAILED || task.status === TASK_STATUS.INTERRUPTED) return null
+    if (task.stage !== TASK_STAGE.DOWNLOAD && !(task.status === TASK_STATUS.COMPLETED && task.stage === TASK_STAGE.DONE)) return null
+    let counts
+    try { counts = this.assets.statusCounts({ taskId: id }) } catch { counts = { total: 0, passed: 0, review: 0, filtered: 0 } }
+    let downloaded = 0
+    try { downloaded = this.assets.stats(id).downloaded || 0 } catch { downloaded = 0 }
+    const target = Number((task.config && task.config.downloadLimit) || 0) || 0
+    let stage = TASK_STAGE.DONE
+    let message = '任务完成:通过筛选 ' + counts.passed + ' 张,待复核 ' + counts.review + ' 张;已下载 ' + downloaded + ' 张' + (target ? '(目标 ' + target + ')' : '')
+    if (downloaded === 0) {
+      if (counts.review > 0) { stage = TASK_STAGE.REVIEW; message = '下载结束,但没有通过质量筛选的图片;' + counts.review + ' 张待人工复核' }
+      else { stage = TASK_STAGE.NO_IMAGES; message = '下载结束,但没有得到有效图片(通过 ' + counts.passed + ' 张,下载失败或被过滤)' }
+    }
+    const wasCompleted = task.status === TASK_STATUS.COMPLETED
+    try {
+      this.tasks.update(id, {
+        stats: Object.assign({}, task.stats || {}, { downloadSummary: { downloaded, target }, assetCounts: counts }),
+        errorMessage: undefined,
+      })
+      this.tasks.setStage(id, stage, {
+        status: TASK_STATUS.COMPLETED,
+        stageStatus: downloaded > 0 ? STAGE_STATUS.DONE : STAGE_STATUS.FAILED,
+        message,
+      })
+    } catch { /* ignore */ }
+    this._stageOf.set(id, stage)
+    this._emit(wasCompleted ? 'task:download-summary' : 'task:completed', {
+      taskId: id, stage, status: TASK_STATUS.COMPLETED, counts, downloaded, target,
+      downloads: { downloaded, target }, message, final: true,
+    })
     return this.getTask(id)
   }
 
@@ -320,7 +538,11 @@ export class TaskService {
       this.tasks.setStatus(id, TASK_STATUS.RESUMING)
       this._emit('task:resuming', { taskId: id })
       r.crawler.resume()
-      this.tasks.setStatus(id, TASK_STATUS.RUNNING)
+      const cur = this.tasks.get(id)
+      this.tasks.setStage(id, (cur && cur.stage) || this._stageOf.get(id) || TASK_STAGE.CRAWL, {
+        status: TASK_STATUS.RUNNING, stageStatus: STAGE_STATUS.RUNNING, message: '任务继续执行', errorMessage: undefined,
+      })
+      this._emit('task:resumed', { taskId: id, stage: cur && cur.stage, message: '任务继续执行' })
       return this.getTask(id)
     }
     return this.start(id)
@@ -328,9 +550,13 @@ export class TaskService {
 
   cancel(id) {
     const r = this.runners.get(id)
+    try { if (this.downloadCancel) this.downloadCancel(id) } catch { /* ignore */ }
     if (!r) {
-      this.tasks.setStatus(id, TASK_STATUS.CANCELLED)
-      this._emit('task:cancelled', { taskId: id })
+      const cur = this.tasks.get(id)
+      this.tasks.setStage(id, TASK_STAGE.CANCELLED, {
+        status: TASK_STATUS.CANCELLED, stageStatus: STAGE_STATUS.SKIPPED, message: '用户取消',
+      })
+      this._emit('task:cancelled', { taskId: id, stage: cur && cur.stage, message: '任务已取消' })
       return this.getTask(id)
     }
     r.crawler.cancel()
@@ -358,6 +584,8 @@ export class TaskService {
     this.db.prepare('DELETE FROM urls WHERE task_id = ?').run(String(id))
     this.db.prepare('DELETE FROM assets WHERE task_id = ?').run(String(id))
     this.db.prepare('DELETE FROM crawl_logs WHERE task_id = ?').run(String(id))
+    try { this.db.prepare('DELETE FROM task_activities WHERE task_id = ?').run(String(id)) } catch { /* 旧库没有活动表 */ }
+    this._stageOf.delete(id)
     this._emit('task:deleted', { taskId: id })
     return { deleted: true }
   }
@@ -369,12 +597,20 @@ export class TaskService {
     const live = r ? r.crawler.snapshot() : null
     const queue = this.urls.stats(id)
     const assets = Object.assign(this.assets.stats(id), this.assets.statusCounts({ taskId: id }))
+    let downloads = null
+    try { if (this.downloadStats) downloads = this.downloadStats(id) } catch { downloads = null }
     return {
       taskId: id,
       status: task.status,
+      stage: task.stage || null,
+      stageLabel: task.stage ? stageLabel(task.stage) : null,
+      stageStatus: task.stageStatus || null,
+      stageStartedAt: task.stageStartedAt || null,
+      stageUpdatedAt: task.stageUpdatedAt || null,
       live,
       queue,
       assets,
+      downloads,
       stored: task.stats || {},
     }
   }
@@ -383,15 +619,35 @@ export class TaskService {
     return this.urls.queuePage(id, opts || {})
   }
 
-  /** 启动时恢复:崩溃遗留的 running URL 退回 pending;RUNNING/QUEUED 自动续跑 */
+  /**
+   * 启动时恢复:
+   *  - 爬虫阶段:页面队列已持久化,重置 running URL 后可续跑;
+   *  - AI 搜索阶段:无法从中间恢复,标记 INTERRUPTED 并保留最后阶段,等用户重新执行;
+   *  - 绝不能把中断任务显示成 COMPLETED。
+   */
   async recoverOnBoot() {
     const list = this.tasks.recoverable()
-    const report = { resumed: [], paused: [], drained: [] }
+    const report = { resumed: [], paused: [], interrupted: [], drained: [] }
     for (const t of list) {
       const reset = this.urls.resetRunning(t.id)
       if (t.status === TASK_STATUS.PAUSED) {
         report.paused.push({ id: t.id, reset })
-        this.tasks.setStatus(t.id, TASK_STATUS.PAUSED)
+        continue
+      }
+      const stage = t.stage
+      const hasSeeds = (t.config && (t.config.seedUrls || []).length > 0) || this.urls.loadByTask(t.id).length > 0
+      if (!hasSeeds || (stage && !CRAWL_STAGES.has(stage) && !TERMINAL_STAGES.has(stage))) {
+        try {
+          this.tasks.setStage(t.id, stage || TASK_STAGE.INTAKE, {
+            status: TASK_STATUS.INTERRUPTED, stageStatus: STAGE_STATUS.INTERRUPTED,
+            errorMessage: '服务重启时任务停在' + stageLabel(stage || TASK_STAGE.INTAKE) + ',需要恢复或重新执行该阶段',
+          })
+          this._emit('task:interrupted', {
+            taskId: t.id, stage, previousStatus: t.status,
+            reason: 'restart', message: '服务重启,任务在' + stageLabel(stage || TASK_STAGE.INTAKE) + '阶段中断,请恢复或重新执行',
+          })
+          report.interrupted.push({ id: t.id, stage, reset })
+        } catch (err) { report.drained.push({ id: t.id, error: String(err.message || err) }) }
         continue
       }
       try {
@@ -408,10 +664,40 @@ export class TaskService {
     for (const [, r] of this.runners) r.crawler.cancel()
   }
 
+  /**
+   * 后台 Worker 已退出但状态仍是 RUNNING(异常退出/数据库写入失败等)时,标记为中断,
+   * 不让任务无限期显示"运行中"。
+   */
+  async tickStaleTasks() {
+    const list = this.tasks.list({ limit: 300 })
+    const now = Date.now()
+    const out = []
+    for (const t of list) {
+      if (t.status !== TASK_STATUS.RUNNING && t.status !== TASK_STATUS.RESUMING) continue
+      if (this.runners.has(t.id)) continue
+      if (this.externalWorker && this.externalWorker(t.id)) continue
+      const last = Date.parse(t.stageUpdatedAt || t.updatedAt || t.createdAt || '') || 0
+      if (!last || now - last < 120000) continue
+      try {
+        // 保留最后执行阶段,只把 stageStatus 标记为 interrupted
+        this.tasks.setStage(t.id, t.stage || TASK_STAGE.INTERRUPTED, {
+          status: TASK_STATUS.INTERRUPTED, stageStatus: STAGE_STATUS.INTERRUPTED,
+          errorMessage: '后台 Worker 已停止但任务未收尾,已标记中断(最后阶段:' + stageLabel(t.stage) + ')',
+        })
+        this._emit('task:interrupted', {
+          taskId: t.id, stage: t.stage, reason: 'stale-worker',
+          message: '后台执行已停止,任务标记为中断;可恢复或重新执行',
+        })
+        out.push(t.id)
+      } catch { /* ignore */ }
+    }
+    return out
+  }
+
   /** 持续监控:定期把 monitor 任务的已抓页面重置为待抓,做增量检查 */
   startScheduler(intervalMs) {
     if (this._sched) return
-    this._sched = setInterval(() => { this.tickMonitors().catch(() => {}) }, intervalMs || 30000)
+    this._sched = setInterval(() => { this.tickMonitors().catch(() => {}); this.tickStaleTasks().catch(() => {}) }, intervalMs || 30000)
     if (this._sched.unref) this._sched.unref()
   }
 

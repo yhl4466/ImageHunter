@@ -234,6 +234,51 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_ai_usage_task ON ai_usage(task_id)')
     },
   },
+  {
+    version: 7,
+    up(db) {
+      // 3.4:任务阶段 + 活动持久化 + AI 调用链 + 候选证据
+      db.exec('ALTER TABLE tasks ADD COLUMN stage TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN stage_status TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN stage_started_at TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN stage_updated_at TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN run_id TEXT')
+      db.exec('ALTER TABLE tasks ADD COLUMN fallback_reason TEXT')
+
+      db.exec('CREATE TABLE task_activities (\n' +
+        '  id INTEGER PRIMARY KEY AUTOINCREMENT,\n' +
+        '  task_id TEXT,\n' +
+        '  run_id TEXT,\n' +
+        '  stage TEXT,\n' +
+        '  type TEXT NOT NULL,\n' +
+        '  status TEXT,\n' +
+        '  message TEXT,\n' +
+        '  object_id TEXT,\n' +
+        '  duration_ms INTEGER,\n' +
+        '  ok INTEGER,\n' +
+        '  error TEXT,\n' +
+        '  data TEXT,\n' +
+        '  created_at TEXT NOT NULL\n' +
+        ')')
+      db.exec('CREATE INDEX idx_activities_task_id ON task_activities(task_id, id)')
+      db.exec('CREATE INDEX idx_activities_type ON task_activities(task_id, type)')
+      db.exec('CREATE INDEX idx_activities_stage ON task_activities(task_id, stage)')
+
+      db.exec('ALTER TABLE ai_usage ADD COLUMN run_id TEXT')
+      db.exec('ALTER TABLE ai_steps ADD COLUMN tool_input TEXT')
+      db.exec('ALTER TABLE ai_steps ADD COLUMN tool_result TEXT')
+      db.exec('ALTER TABLE ai_steps ADD COLUMN raw_response TEXT')
+      db.exec('ALTER TABLE ai_runs ADD COLUMN prompt_version TEXT')
+      db.exec('ALTER TABLE ai_runs ADD COLUMN prompt_hash TEXT')
+      db.exec('ALTER TABLE ai_runs ADD COLUMN outcome TEXT')
+
+      db.exec('ALTER TABLE discoveries ADD COLUMN image_url TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN image_meta TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN evidence TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN inspected TEXT')
+      db.exec('CREATE INDEX idx_activities_run ON task_activities(run_id, id)')
+    },
+  },
 ]
 
 export function currentVersion(db) {

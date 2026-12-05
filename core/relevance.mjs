@@ -176,8 +176,14 @@ export function scoreAsset(asset, intent, opts) {
 
   let filteredReason = null
   let reviewFlag = null
+  // 图片局部文本(alt/图注/图片标题/附近文字/锚文本)才算"看到这张图";
+  // 只有页面标题/正文命中时,即使页面整体相关,也不能断言这张图就是目标。
+  const localStrong = evidence.some((e) => STRONG_FIELDS.has(e.field))
   if (excluded.length) filteredReason = '命中排除词: ' + excluded.map((x) => x.term).slice(0, 3).join(', ')
-  else if (relevance < threshold) {
+  else if (!localStrong && evidence.length) {
+    filteredReason = '图片局部文本证据不足(仅有页面级/URL 文本),标记待复核'
+    reviewFlag = 'low-confidence'
+  } else if (relevance < threshold) {
     if (evidenceWeak) {
       filteredReason = '证据不足(无 alt/图注/附近文本),标记待复核'
       reviewFlag = 'low-confidence'

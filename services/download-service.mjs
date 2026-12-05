@@ -2,6 +2,14 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { downloadAsset } from '../core/downloader.mjs'
 
+function withTimeout(promise, ms, label) {
+  let timer = null
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(label + ' 超时'), { code: 'TIMEOUT' })), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer) })
+}
+
 /** 质量筛选:返回 null 表示通过,否则返回不通过的说明 */
 export function qualityVerdict(info, filters) {
   const f = filters || {}
@@ -27,29 +35,81 @@ export class DownloadService {
     this.assets = o.assets
     this.fetcher = o.fetcher
     this.events = o.events
+    this.tasks = o.tasks || null
     this.rootProvider = o.root || (() => path.join(process.cwd(), 'downloads', 'crawl'))
     this.concurrency = o.concurrency || 3
     this.maxBytes = o.maxBytes || 30 * 1024 * 1024
     this.queue = []
     this.active = 0
+    this.onIdle = o.onIdle || null
+    this.activeByTask = new Map()
+    this.queuedByTask = new Map()
+  }
+
+  _inc(map, key) { if (!key) return; map.set(key, (map.get(key) || 0) + 1) }
+  _dec(map, key) { if (!key) return; const n = (map.get(key) || 0) - 1; if (n > 0) map.set(key, n); else map.delete(key) }
+  _notifyIdle(taskId) {
+    if (!taskId || !this.onIdle) return
+    if (this.activeByTask.get(taskId) || this.queuedByTask.get(taskId)) return
+    try { this.onIdle(taskId) } catch { /* ignore */ }
   }
 
   /** 后台排队下载(自动下载用),最多 concurrency 个并发 */
   queueDownload(id, opts) {
-    this.queue.push([id, opts || {}])
+    const o = opts || {}
+    this._inc(this.queuedByTask, o.taskId)
+    this.queue.push([id, o])
     this._pump()
   }
 
   _pump() {
     while (this.active < this.concurrency && this.queue.length) {
       const [id, o] = this.queue.shift()
+      const taskId = o && o.taskId
+      this._dec(this.queuedByTask, taskId)
+      this._inc(this.activeByTask, taskId)
       this.active += 1
-      this.downloadOne(id, o).catch(() => {}).finally(() => { this.active -= 1; this._pump() })
+      this.downloadOne(id, o).catch(() => {}).finally(() => {
+        this.active -= 1
+        this._dec(this.activeByTask, taskId)
+        this._pump()
+        this._notifyIdle(taskId)
+      })
     }
   }
 
+  /** 取消某任务尚未开始的下载(进行中的请求由超时兜底) */
+  cancelTask(taskId) {
+    const id = String(taskId)
+    this.queue = this.queue.filter(([, o]) => String((o && o.taskId) || '') !== id)
+    this.queuedByTask.delete(id)
+  }
+
   _emit(type, data) {
-    if (this.events) this.events.publish(type, data)
+    const d = Object.assign({}, data || {})
+    if (!d.stage) d.stage = type === 'image:downloaded' || type === 'image:duplicate' ? 'download' : 'filter'
+    if (type === 'image:downloaded') { d.ok = true; d.status = 'ok' }
+    else if (type === 'image:duplicate') { d.ok = false; d.status = 'duplicate' }
+    else if (type === 'image:filtered') { d.ok = false; d.status = 'filtered' }
+    else if (type === 'image:download-failed') { d.ok = false; d.status = 'failed' }
+    if (!d.message) {
+      if (type === 'image:downloaded') d.message = '图片下载完成:' + (d.assetId || '')
+      else if (type === 'image:duplicate') d.message = '重复图片,未保存:' + (d.assetId || '')
+      else if (type === 'image:filtered') d.message = '图片质量过滤:' + (d.reason || '')
+    }
+    if (this.tasks) { try { this.tasks.noteImageEvent(type, d) } catch { /* ignore */ } }
+    if (this.events) this.events.publish(type, d)
+  }
+
+  stats(taskId) {
+    if (taskId) {
+      return {
+        active: this.activeByTask.get(String(taskId)) || 0,
+        queued: this.queuedByTask.get(String(taskId)) || 0,
+        concurrency: this.concurrency,
+      }
+    }
+    return { active: this.active, queued: this.queue.length, concurrency: this.concurrency }
   }
 
   _dirFor(taskId) {
@@ -84,6 +144,7 @@ export class DownloadService {
       }
     })
     await Promise.all(workers)
+    if (o.taskId) this._notifyIdle(String(o.taskId))
     return results
   }
 
@@ -103,15 +164,41 @@ export class DownloadService {
     }
 
     const dir = this._dirFor(o.taskId || asset.taskId)
-    const got = await downloadAsset(this.fetcher, asset, { dir, maxBytes: this.maxBytes })
+    let got
+    try {
+      got = await withTimeout(downloadAsset(this.fetcher, asset, { dir, maxBytes: this.maxBytes }), o.timeoutMs || 45000, '下载 ' + asset.imageUrl)
+    } catch (err) {
+      const msg = String((err && err.message) || err).slice(0, 300)
+      try { this.assets.setDownloadFailed(asset.id, msg) } catch { /* ignore */ }
+      this._emit('image:download-failed', {
+        taskId: asset.taskId, assetId: asset.id, url: asset.imageUrl, error: msg,
+        message: '图片下载失败:' + msg,
+      })
+      throw err
+    }
 
     const info = got.info
     const verdict = qualityVerdict(info, o.filters)
     if (verdict) {
+      // 质量不合格的图片不留在磁盘上,避免"库里没有但文件还在"
+      try { if (got.localPath && fs.existsSync(got.localPath)) fs.unlinkSync(got.localPath) } catch { /* ignore */ }
       this.assets.setInspected(asset.id, info)
       this.assets.setFiltered(asset.id, verdict)
       this._emit('image:filtered', { taskId: asset.taskId, assetId: asset.id, reason: verdict })
       return { status: 'filtered', localPath: null }
+    }
+    // 同一张图的不同尺寸/不同 URL:用 pHash 做近重复检查,避免把 3 个分辨率当成 3 张图
+    if (info.phash) {
+      const near = this.assets.findNearPhash(info.phash, 8)
+        .filter((x) => x.asset.id !== asset.id && x.asset.taskId === asset.taskId && x.asset.downloadStatus === 'done')
+      if (near.length) {
+        try { fs.unlinkSync(got.localPath) } catch { /* 文件可能已被清理 */ }
+        this.assets.setInspected(asset.id, info)
+        this.assets.setDownloadFailed(asset.id, '重复图片(pHash 与已保存资源相似:' + near[0].asset.id + ')')
+        this.dbMarkDuplicate(asset.id)
+        this._emit('image:duplicate', { taskId: asset.taskId, assetId: asset.id, of: near[0].asset.id, distance: near[0].distance })
+        return { status: 'duplicate', localPath: null }
+      }
     }
     const existing = this.assets.findBySha(got.sha256)
     if (existing && existing.id !== asset.id) {

@@ -1,0 +1,689 @@
+{
+  "startedAt": "2026-12-05T07:40:10.249Z",
+  "port": 8799,
+  "prompt": "找 4 张 red panda 的高清照片,不要插画,不要 cosplay",
+  "createMs": 69,
+  "taskId": "task_2df39d23-7fe",
+  "stages": [
+    {
+      "at": "2026-12-05T07:40:10.912Z",
+      "stage": "agent-planning",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:40:12.955Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:40:35.617Z",
+      "stage": "inspect",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:41:15.759Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:41:32.214Z",
+      "stage": "source-review",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:41:36.320Z",
+      "stage": "crawl",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:41:38.380Z",
+      "stage": "done",
+      "status": "COMPLETED",
+      "message": ""
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "done",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_f43b1afc-f15",
+    "status": "done",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "done",
+    "rounds": 4,
+    "searches": 16,
+    "inspects": 6,
+    "usage": {
+      "promptTokens": 33451,
+      "completionTokens": 1459,
+      "totalTokens": 34910,
+      "calls": 4,
+      "cachedCalls": 0
+    },
+    "summary": "找到4张高置信度红熊猫真实照片来源(专业摄影师与图库页面),均非插画非cosplay。cand_010已通过网页检查确认;cand_008、cand_011、cand_003为专业摄影/图库来源,主题明确匹配。另有若干待验证候选因403/robots/无来源页无法确认尺寸与真实性。",
+    "limitations": [
+      "维基共享资源图片引擎持续fetch failed,未能获取其高清照片",
+      "Pixabay页面返回403,无法验证图片尺寸",
+      "部分候选为图片直链无来源页,真实性无法确认",
+      "中文搜索预算耗尽,中文来源覆盖不足",
+      "cand_008/011/003因robots或超时未能完成网页检查,尺寸未验证"
+    ],
+    "mode": "ai",
+    "error": null,
+    "elapsedMs": 81264,
+    "accepted": 4,
+    "pending": 40,
+    "rejected": 14,
+    "candidates": 58,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 5,
+    "promptVersion": "search-agent/3.4",
+    "promptHash": "1d85db437537e8be"
+  },
+  "usage": {
+    "calls": 6,
+    "apiCalls": 5,
+    "cachedCalls": 1,
+    "promptTokens": 34686,
+    "completionTokens": 2537,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1939,
+        "completionTokens": 214
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0
+      },
+      {
+        "stage": "refine",
+        "calls": 3,
+        "apiCalls": 3,
+        "promptTokens": 31512,
+        "completionTokens": 1245
+      },
+      {
+        "stage": "rerank",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1235,
+        "completionTokens": 1078
+      }
+    ]
+  },
+  "runs": 1,
+  "activities": 224,
+  "aiSteps": 8,
+  "discoveries": {
+    "counts": {
+      "accept": 1,
+      "pending": 42,
+      "reject": 15
+    },
+    "funnel": {
+      "candidates": 58,
+      "accepted": 1,
+      "pending": 42,
+      "rejected": 15,
+      "rateLimited": 0,
+      "restricted": 0,
+      "unreachable": 0,
+      "seeds": 1,
+      "pagesFetched": 1,
+      "imagesStored": 22
+    },
+    "failure": null,
+    "fallbackReason": null
+  },
+  "assets": {
+    "total": 22,
+    "counts": {
+      "total": 22,
+      "passed": 12,
+      "review": 10,
+      "filtered": 0
+    }
+  },
+  "downloads": [],
+  "errors": [],
+  "logsTail": "ImageHunter v3.4.0 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n",
+  "health": {},
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:red panda",
+    "runId": "run_f43b1afc-f15",
+    "errorMessage": null,
+    "stageStartedAt": "2026-12-05T07:41:37.936Z"
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 0
+  },
+  "activityTypes": {
+    "task:created": 1,
+    "task:stage": 15,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 4,
+    "ai:response": 4,
+    "ai:action": 4,
+    "ai:decision": 9,
+    "search:start": 16,
+    "search:end": 16,
+    "ai:search": 8,
+    "ai:tool": 3,
+    "ai:inspect:start": 6,
+    "ai:inspect": 6,
+    "source:candidate": 58,
+    "ai:finish": 1,
+    "ai:rerank": 1,
+    "source:discovered": 1,
+    "task:running": 1,
+    "crawl:page-discovered": 18,
+    "task:started": 1,
+    "image:discovered": 26,
+    "image:review": 10,
+    "image:filtered": 4,
+    "crawl:page-fetched": 1,
+    "crawl:done": 1,
+    "task:completed": 1,
+    "image:download-failed": 4
+  },
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "search": [
+        "red panda high resolution photo",
+        "red panda wildlife photography",
+        "小熊猫 高清 照片",
+        "red panda Ailurus fulgens photo"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "inspect",
+      "search": []
+    },
+    {
+      "round": 3,
+      "action": "search",
+      "search": [
+        "red panda photo site:commons.wikimedia.org",
+        "red panda Ailurus fulgens Wikimedia Commons",
+        "red panda zoo photography portrait high resolution",
+        "小熊猫 实拍 摄影 高清"
+      ]
+    },
+    {
+      "round": 4,
+      "action": "finish",
+      "search": []
+    }
+  ],
+  "assetSamples": [
+    {
+      "id": "d2c2625174b94b98fcb1",
+      "imageUrl": "http://static1.squarespace.com/static/5b867d4c7e3c3aab8ff86eef/5b993c97352f53b5e0037fb1/5cd1532df9619aac10f64e91/1557224161204/red-panda-wildlife-photographer-sussex-001+copy4.jpg?format=1500w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "9c74699eea903134bca1",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "03efc136e1611e456301",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=100w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 100,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "4a713730817194d7fb6b",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=300w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 300,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "d30270549b0880c0e5dd",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=500w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 500,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "d5b291b8db72cc1a86a0",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=750w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 750,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "0c1e9b1ba78b4006c365",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=1000w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 1000,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "140279e78d3a5a097d46",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=1500w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 1500,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "1444e01cf154131c1b9c",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1537465791365-K3IAGIX8GEKKQWS3NOKL/Pet_Photography_West_Sussex_1500px_WEB.png?format=2500w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 2500,
+      "height": null,
+      "format": "PNG",
+      "localPath": null
+    },
+    {
+      "id": "28450158c226d92377ce",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1557222293788-33OQVE4TJ428RZ7457I0/red-panda-wildlife-photographer-sussex.jpg",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.568,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "failed",
+      "width": 1200,
+      "height": 721,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "c108d343dc8ca171588c",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1557222293788-33OQVE4TJ428RZ7457I0/red-panda-wildlife-photographer-sussex.jpg?format=500w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.568,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "failed",
+      "width": 500,
+      "height": 721,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "6a04d0988420a6af72f2",
+      "imageUrl": "https://images.squarespace-cdn.com/content/v1/5b867d4c7e3c3aab8ff86eef/1557222293788-33OQVE4TJ428RZ7457I0/red-panda-wildlife-photographer-sussex.jpg?format=750w",
+      "sourcePage": "https://www.ldpetphotography.com/blog/red-panda-endangered-wildlife-photography-sussex",
+      "relevance": 0.568,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "failed",
+      "width": 750,
+      "height": 721,
+      "format": "JPG",
+      "localPath": null
+    }
+  ],
+  "eventsSample": [
+    {
+      "type": "ai:action",
+      "stage": "agent-planning",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:40:12.278Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:40:12.300Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:40:12.865Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[wikimedia] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:40:22.895Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda high resolution photo」完成:10 条结果,6 个新候选",
+      "at": "2026-12-05T07:40:22.900Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:40:22.919Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 1",
+      "at": "2026-12-05T07:40:23.471Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing_all] 返回 10 条,新增候选 9",
+      "at": "2026-12-05T07:40:23.517Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda wildlife photography」完成:20 条结果,10 个新候选",
+      "at": "2026-12-05T07:40:23.559Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:40:23.572Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:40:23.955Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[so360] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:40:24.110Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「小熊猫 高清 照片」完成:20 条结果,16 个新候选",
+      "at": "2026-12-05T07:40:24.111Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:40:24.363Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[ddg-web] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:40:34.565Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda Ailurus fulgens photo」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:40:34.567Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:inspect",
+      "at": "2026-12-05T07:40:35.253Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /2026/11/in-myanmars-kachin-state-local-red-panda-conservation-faces-trials-and-tribulations/",
+      "at": "2026-12-05T07:40:35.697Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /photography-tours/red-panda-india/",
+      "at": "2026-12-05T07:40:46.340Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查异常:网页检查 超时",
+      "at": "2026-12-05T07:41:06.345Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:HTTP 403",
+      "at": "2026-12-05T07:41:07.392Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:HTTP 403",
+      "at": "2026-12-05T07:41:08.582Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Red Panda | Endangered Wildlife Photography Sussex &mdash; Pet Photography West Sussex | Lindsay Dobson · 图片 55 · 链接 37",
+      "at": "2026-12-05T07:41:13.680Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:41:15.158Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 0",
+      "at": "2026-12-05T07:41:15.664Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda photo site:commons.wikimedia.org」完成:10 条结果,0 个新候选",
+      "at": "2026-12-05T07:41:15.669Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:41:16.074Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[wikimedia] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:41:26.354Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda Ailurus fulgens Wikimedia Commons」完成:10 条结果,6 个新候选",
+      "at": "2026-12-05T07:41:26.359Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing_all] 返回 10 条,新增候选 8",
+      "at": "2026-12-05T07:41:27.020Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 6 条,新增候选 2",
+      "at": "2026-12-05T07:41:27.225Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda zoo photography portrait high resolution」完成:16 条结果,10 个新候选",
+      "at": "2026-12-05T07:41:27.227Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「小熊猫 实拍 摄影 高清」完成:0 条结果,0 个新候选",
+      "at": "2026-12-05T07:41:27.230Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:finish",
+      "at": "2026-12-05T07:41:31.984Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda | Endangered Wildlife Photography Sussex — Pet Photography ...",
+      "at": "2026-12-05T07:41:32.004Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda Photography Tours - India Wildlife Photo Safaris",
+      "at": "2026-12-05T07:41:32.006Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red Panda Portrait - Francis J Taylor Photography",
+      "at": "2026-12-05T07:41:32.008Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:The head of a red panda with reddish fur, white face markings and ...",
+      "at": "2026-12-05T07:41:32.009Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Pandas Are Paying for the Rare Earth Boom - Wildlife Nomads",
+      "at": "2026-12-05T07:41:32.011Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "pending",
+      "message": "来源待人工复核:Red Panda Animal Cute Wild - Free photo on Pixabay - Pixabay",
+      "at": "2026-12-05T07:41:32.012Z"
+    }
+  ]
+}

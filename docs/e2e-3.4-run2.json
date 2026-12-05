@@ -1,0 +1,743 @@
+{
+  "startedAt": "2026-12-05T07:36:52.382Z",
+  "port": 8799,
+  "prompt": "找 4 张 red panda 的高清照片,不要插画,不要 cosplay",
+  "createMs": 85,
+  "taskId": "task_a3890d72-9e1",
+  "stages": [
+    {
+      "at": "2026-12-05T07:36:52.952Z",
+      "stage": "intent",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:36:53.972Z",
+      "stage": "agent-planning",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:36:55.013Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:37:18.719Z",
+      "stage": "inspect",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:37:30.000Z",
+      "stage": "search",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:37:52.811Z",
+      "stage": "source-review",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:37:56.905Z",
+      "stage": "crawl",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:37:59.982Z",
+      "stage": "extract",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:38:06.636Z",
+      "stage": "download",
+      "status": "RUNNING",
+      "message": ""
+    },
+    {
+      "at": "2026-12-05T07:38:07.955Z",
+      "stage": "done",
+      "status": "COMPLETED",
+      "message": ""
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "done",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_b3d34a20-2e3",
+    "status": "budget",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "done",
+    "rounds": 4,
+    "searches": 16,
+    "inspects": 6,
+    "usage": {
+      "promptTokens": 33058,
+      "completionTokens": 634,
+      "totalTokens": 33692,
+      "calls": 4,
+      "cachedCalls": 0
+    },
+    "summary": "搜索在预算或轮次内未由 AI 收尾,已按规则收尾(done)",
+    "limitations": [
+      "AI 未在预算内给出 finish"
+    ],
+    "mode": "forced",
+    "error": null,
+    "elapsedMs": 59098,
+    "accepted": 17,
+    "pending": 1,
+    "rejected": 46,
+    "candidates": 64,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 5,
+    "promptVersion": "search-agent/3.4",
+    "promptHash": "1d85db437537e8be"
+  },
+  "usage": {
+    "calls": 6,
+    "apiCalls": 6,
+    "cachedCalls": 0,
+    "promptTokens": 34443,
+    "completionTokens": 1785,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1939,
+        "completionTokens": 221
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 229,
+        "completionTokens": 121
+      },
+      {
+        "stage": "refine",
+        "calls": 3,
+        "apiCalls": 3,
+        "promptTokens": 31119,
+        "completionTokens": 413
+      },
+      {
+        "stage": "rerank",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 1156,
+        "completionTokens": 1030
+      }
+    ]
+  },
+  "runs": 1,
+  "activities": 845,
+  "aiSteps": 8,
+  "discoveries": {
+    "counts": {
+      "accept": 5,
+      "pending": 7,
+      "restricted": 6,
+      "reject": 46
+    },
+    "funnel": {
+      "candidates": 64,
+      "accepted": 5,
+      "pending": 7,
+      "rejected": 46,
+      "rateLimited": 0,
+      "restricted": 6,
+      "unreachable": 0,
+      "seeds": 11,
+      "pagesFetched": 7,
+      "imagesStored": 130
+    },
+    "failure": null,
+    "fallbackReason": null
+  },
+  "assets": {
+    "total": 130,
+    "counts": {
+      "total": 130,
+      "passed": 38,
+      "review": 92,
+      "filtered": 92
+    }
+  },
+  "downloads": [
+    {
+      "id": "59f5c09e202177646b73",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header.jpg_b3b00df4da.jpg",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "width": 1200,
+      "height": 627,
+      "format": "JPEG"
+    },
+    {
+      "id": "b779a52a65a5ba0faf6d",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header-1024x535.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header-1024x535.jpg_53cd7c9ff9.jpg",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "width": 1024,
+      "height": 535,
+      "format": "JPEG"
+    },
+    {
+      "id": "a801934294224119213e",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header-768x401.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header-768x401.jpg_c670ef8f6a.jpg",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "width": 768,
+      "height": 401,
+      "format": "JPEG"
+    }
+  ],
+  "errors": [],
+  "logsTail": "ImageHunter v3.4.0 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n",
+  "health": {},
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:red panda",
+    "runId": "run_b3d34a20-2e3",
+    "errorMessage": null,
+    "stageStartedAt": "2026-12-05T07:38:07.949Z"
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 3
+  },
+  "activityTypes": {
+    "task:created": 1,
+    "task:stage": 17,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 4,
+    "ai:response": 4,
+    "ai:action": 4,
+    "ai:decision": 8,
+    "search:start": 16,
+    "search:end": 16,
+    "ai:search": 8,
+    "ai:tool": 4,
+    "ai:inspect:start": 6,
+    "ai:inspect": 6,
+    "ai:budget": 7,
+    "source:candidate": 64,
+    "ai:finish": 1,
+    "ai:rerank": 1,
+    "source:discovered": 1,
+    "task:running": 1,
+    "crawl:page-discovered": 170,
+    "task:started": 1,
+    "crawl:page-failed": 6,
+    "image:discovered": 260,
+    "image:review": 92,
+    "crawl:page-fetched": 7,
+    "image:filtered": 131,
+    "image:downloaded": 3,
+    "crawl:done": 1,
+    "task:completed": 1
+  },
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "search": [
+        "red panda 高清 照片",
+        "red panda high resolution photo",
+        "red panda wildlife photography",
+        "小熊猫 摄影 图片"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "inspect",
+      "search": []
+    },
+    {
+      "round": 3,
+      "action": "search",
+      "search": [
+        "red panda site:commons.wikimedia.org",
+        "red panda site:pixabay.com photo",
+        "red panda site:unsplash.com",
+        "red panda photo site:pexels.com"
+      ]
+    },
+    {
+      "round": 4,
+      "action": "inspect",
+      "search": []
+    }
+  ],
+  "assetSamples": [
+    {
+      "id": "2fca27ae63e95dd115d5",
+      "imageUrl": "https://s.alamy.com/kdawwlsweh27/28iUg9PvBRVEO3frGw19IF/1a38c78f44cd929c06abf9c59197d0eb/Alamy_archive_social_tag_image_JENGCG.jpg",
+      "sourcePage": "https://www.alamy.com/archive-stock-photos/",
+      "relevance": 0,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "证据不足(无 alt/图注/附近文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "591551a716b3426bebfd",
+      "imageUrl": "https://i.natgeofe.com/k/ceec66dd-ffe9-4027-a836-5b5008306274/00000169-c557-dfb8-a969-e757264b0000.jpg",
+      "sourcePage": "https://kids.nationalgeographic.com/animals/amphibians",
+      "relevance": 0.135,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "289e949e703d75bf7a3b",
+      "imageUrl": "https://i.natgeofe.com/k/d1978add-b750-430a-9c11-9e7a8479387d/reticulated-glass-frog-eggs_16x9.jpg?w=1200",
+      "sourcePage": "https://kids.nationalgeographic.com/animals/amphibians",
+      "relevance": 0.135,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "e57bd7baa2da9e68cca0",
+      "imageUrl": "https://i.natgeofe.com/k/d8872af3-1946-4e4e-894b-bef064f99097/0000016a-514a-dd03-a97b-55ee86e40000.jpg",
+      "sourcePage": "https://kids.nationalgeographic.com/animals",
+      "relevance": 0.135,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "4167dcd6eed11f63b49f",
+      "imageUrl": "https://i.natgeofe.com/k/68fcf5ef-601a-48ef-839f-099744b13050/ngk_webbkgrounds2019_3_2animals_16x9.jpg?w=1200",
+      "sourcePage": "https://kids.nationalgeographic.com/animals",
+      "relevance": 0.135,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": null,
+      "height": null,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "59f5c09e202177646b73",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "done",
+      "width": 1200,
+      "height": 627,
+      "format": "JPEG",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header.jpg_b3b00df4da.jpg"
+    },
+    {
+      "id": "b779a52a65a5ba0faf6d",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header-1024x535.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "done",
+      "width": 1024,
+      "height": 535,
+      "format": "JPEG",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header-1024x535.jpg_53cd7c9ff9.jpg"
+    },
+    {
+      "id": "a801934294224119213e",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header-768x401.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "done",
+      "width": 768,
+      "height": 401,
+      "format": "JPEG",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_a3890d72-9e1\\red-panda-header-768x401.jpg_c670ef8f6a.jpg"
+    },
+    {
+      "id": "efa98788c73a70dd53be",
+      "imageUrl": "https://a-z-animals.com/media/red-panda-header-600x314.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.802,
+      "reviewFlag": null,
+      "filteredReason": null,
+      "downloadStatus": "filtered",
+      "width": 600,
+      "height": 314,
+      "format": "WEBP",
+      "localPath": null
+    },
+    {
+      "id": "459736765384f73e3498",
+      "imageUrl": "https://a-z-animals.com/media/animals/images/original/red_panda5-768x512.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 768,
+      "height": 512,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "543a44414bf867426517",
+      "imageUrl": "https://a-z-animals.com/media/animals/images/original/red_panda5-300x200.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 300,
+      "height": 512,
+      "format": "JPG",
+      "localPath": null
+    },
+    {
+      "id": "153cd111e363b0b8cbbf",
+      "imageUrl": "https://a-z-animals.com/media/animals/images/original/red_panda5-120x80.jpg",
+      "sourcePage": "https://a-z-animals.com/animals/red-panda/",
+      "relevance": 0.455,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none",
+      "width": 120,
+      "height": 512,
+      "format": "JPG",
+      "localPath": null
+    }
+  ],
+  "eventsSample": [
+    {
+      "type": "ai:action",
+      "stage": "agent-planning",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:36:54.980Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[so360] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:36:55.468Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:36:55.473Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[wikimedia] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:37:05.556Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda 高清 照片」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:37:05.561Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[searx] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:37:05.578Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 6",
+      "at": "2026-12-05T07:37:06.121Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing_all] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:37:06.191Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda high resolution photo」完成:20 条结果,16 个新候选",
+      "at": "2026-12-05T07:37:06.196Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:37:06.409Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[ddg-web] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:37:16.666Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda wildlife photography」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:37:16.672Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[so360] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:37:17.218Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing] 返回 10 条,新增候选 8",
+      "at": "2026-12-05T07:37:17.253Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「小熊猫 摄影 图片」完成:20 条结果,18 个新候选",
+      "at": "2026-12-05T07:37:17.255Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:inspect",
+      "at": "2026-12-05T07:37:17.996Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /wallpaper/3840x2160/red-panda-5k",
+      "at": "2026-12-05T07:37:19.085Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /wild/cute-red-panda-sleeping-on-tree-branch-dt_en-US-107928.html",
+      "at": "2026-12-05T07:37:19.950Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "ok",
+      "message": "网页检查成功:Closeup of red panda hi-res stock photography and images - Alamy · 图片 20 · 链接 65",
+      "at": "2026-12-05T07:37:24.961Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /nature/animals/red-panda-facts",
+      "at": "2026-12-05T07:37:26.241Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:robots 限制: robots.txt 禁止: /1920x1200/hd-wallpapers/page/6540",
+      "at": "2026-12-05T07:37:26.249Z"
+    },
+    {
+      "type": "ai:inspect",
+      "stage": "inspect",
+      "status": "failed",
+      "message": "网页检查失败:HTTP 403",
+      "at": "2026-12-05T07:37:28.282Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:search",
+      "at": "2026-12-05T07:37:29.626Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 10",
+      "at": "2026-12-05T07:37:30.049Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[ddg-web] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:37:40.204Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda site:commons.wikimedia.org」完成:10 条结果,10 个新候选",
+      "at": "2026-12-05T07:37:40.209Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 0",
+      "at": "2026-12-05T07:37:40.700Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda site:pixabay.com photo」完成:10 条结果,0 个新候选",
+      "at": "2026-12-05T07:37:40.706Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 0",
+      "at": "2026-12-05T07:37:40.960Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[ddg-web] 返回 0 条,新增候选 0",
+      "at": "2026-12-05T07:37:50.829Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda site:unsplash.com」完成:10 条结果,0 个新候选",
+      "at": "2026-12-05T07:37:50.835Z"
+    },
+    {
+      "type": "search:end",
+      "stage": "search",
+      "status": "ok",
+      "message": "[bing-web] 返回 10 条,新增候选 0",
+      "at": "2026-12-05T07:37:51.251Z"
+    },
+    {
+      "type": "ai:search",
+      "stage": "search",
+      "status": null,
+      "message": "搜索「red panda photo site:pexels.com」完成:10 条结果,0 个新候选",
+      "at": "2026-12-05T07:37:51.257Z"
+    },
+    {
+      "type": "ai:action",
+      "stage": "refine",
+      "status": "ok",
+      "message": "模型 Action:inspect",
+      "at": "2026-12-05T07:37:52.588Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Happy red panda hi-res stock photography and images - Alamy",
+      "at": "2026-12-05T07:37:52.623Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:900+ Free Støbejern Pande & Red Panda Photos - Pixabay",
+      "at": "2026-12-05T07:37:52.625Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:In Myanmar’s Kachin state, local red panda conservation faces trials ...",
+      "at": "2026-12-05T07:37:52.629Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Red panda arrives at Khao Kheow Open Zoo, starts 30-day quarantine ...",
+      "at": "2026-12-05T07:37:52.631Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:3840x2160 Red Panda 5k 4K ,HD 4k Wallpapers,Images,Backgrounds,Photos ...",
+      "at": "2026-12-05T07:37:52.633Z"
+    },
+    {
+      "type": "source:candidate",
+      "stage": "source-review",
+      "status": "accept",
+      "message": "来源通过准入:Cute Red Panda Wallpapers - Top Free Cute Red Panda Backgrounds ...",
+      "at": "2026-12-05T07:37:52.635Z"
+    }
+  ]
+}

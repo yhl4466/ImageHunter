@@ -126,11 +126,15 @@ export async function rerankCandidates(opts) {
       subject: intent.subject, aliases: intent.subjectTerms, keywords: intent.keywords, styles: intent.styles,
       exclude: intent.exclude, minWidth: intent.minWidth, minHeight: intent.minHeight, formats: intent.formats,
     },
-    candidates: candidates.map((c) => ({ url: c.url, title: c.title, snippet: c.snippet, tags: c.tags || [], query: c.query, engine: c.engine, rank: c.rank })),
+    candidates: candidates.map((c) => ({
+      url: c.url, title: c.title, snippet: c.snippet, tags: c.tags || [], query: c.query, engine: c.engine, rank: c.rank,
+      inspected: c.inspected ? { title: c.inspected.title, description: c.inspected.description, textSummary: String(c.inspected.text || '').slice(0, 300), images: c.inspected.images } : null,
+    })),
   })
 
   const r = await providers.chat({
     purpose: 'rerank', json: true, maxTokens: 1200, temperature: 0, cacheKey,
+    taskId: o.taskId || null, runId: o.runId || null, stage: o.stage || 'rerank',
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
   })
   if (!r.ok) return { applied: false, error: r.error || 'AI_FAILED' }

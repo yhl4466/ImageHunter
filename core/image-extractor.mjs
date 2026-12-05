@@ -90,21 +90,41 @@ function classifyVariant(url, cand) {
   return 'unknown'
 }
 
-/** 同一页面内按 imageUrl 去重,保留信息量最大的那条 */
+/** 响应式图片变体归一到同一 key(去掉 -1024x535 / _300x200 以及 w/h 参数) */
+export function responsiveImageKey(raw) {
+  try {
+    const u = new URL(String(raw || ''))
+    const pathKey = u.pathname.replace(/[-_.]\d{2,4}x\d{2,4}(?=\.[a-z0-9]{2,5}$)/i, '')
+    const q = new URLSearchParams()
+    for (const [k, v] of u.searchParams) {
+      if (/^(w|h|width|height|size|quality|q)$/i.test(k)) continue
+      // Squarespace 等 CDN 用 ?format=1500w 表示尺寸,不能当成不同图片
+      if (/^format$/i.test(k) && /^(\d+[wh]|original)$/i.test(String(v || ''))) continue
+      q.append(k, v)
+    }
+    q.sort()
+    return u.host.toLowerCase() + pathKey + (q.toString() ? '?' + q.toString() : '')
+  } catch { return String(raw || '') }
+}
+
+/** 同一页面内按 imageUrl 去重,再把同图的响应式尺寸合并,保留最大尺寸与最完整的文本证据 */
 export function dedupeAssets(list) {
   const map = new Map()
   for (const it of list) {
-    const k = it.imageUrl
+    const k = responsiveImageKey(it.imageUrl)
     const prev = map.get(k)
     if (!prev) { map.set(k, it); continue }
-    const merged = Object.assign({}, prev, {
-      width: prev.width || it.width,
-      height: prev.height || it.height,
-      candidateWidth: Math.max(prev.candidateWidth || 0, it.candidateWidth || 0),
+    const bigger = (it.candidateWidth || it.width || 0) > (prev.candidateWidth || prev.width || 0)
+    const keep = bigger ? it : prev
+    const other = bigger ? prev : it
+    const merged = Object.assign({}, keep, {
+      width: keep.width || other.width,
+      height: keep.height || other.height,
+      candidateWidth: Math.max(prev.candidateWidth || 0, it.candidateWidth || 0, prev.width || 0, it.width || 0),
       evidence: Array.from(new Set([...(prev.evidence || []), ...(it.evidence || [])])),
     })
     for (const k2 of ['alt', 'imgTitle', 'caption', 'nearbyText', 'anchorText']) {
-      if (!merged[k2] && it[k2]) merged[k2] = it[k2]
+      if (!merged[k2] && other[k2]) merged[k2] = other[k2]
     }
     map.set(k, merged)
   }
