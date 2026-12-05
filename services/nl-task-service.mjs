@@ -4,6 +4,8 @@ import { rerankCandidates, applyRerank } from '../ai/rerank.mjs'
 import { runSearchAgent, AGENT_DEFAULTS, PROMPT_VERSION, PROMPT_HASH } from '../ai/search-agent.mjs'
 import { AIRunStore } from '../storage/ai-runs.mjs'
 import { webSearchOne, webProviderIds } from '../search/web-search.mjs'
+import { buildToolCatalog } from '../search/tool-catalog.mjs'
+import { normalizeCoverage } from '../ai/coverage.mjs'
 import { searchOne, ENGINES } from '../engines.mjs'
 import { parseHtml } from '../core/parser.mjs'
 import { findSources } from '../discovery/source-finder.mjs'
@@ -331,8 +333,10 @@ export class NLTaskService {
   _agentTools(ctx) {
     const self = this
     const imageEngines = this.enginesProvider().filter((id) => !!ENGINES[id])
+    const catalog = buildToolCatalog({ engineIds: imageEngines, ctx: ctx || {}, webIds: webProviderIds() })
     return {
-      engines: { web: webProviderIds(), image: imageEngines },
+      engines: { web: catalog.availableWeb, image: catalog.availableImage },
+      catalog,
       search: async (mode, engine, query, limit) => {
         if (mode === 'web') return webSearchOne(engine, query, limit, ctx)
         return searchOne(engine, query, limit, ctx)
@@ -352,7 +356,9 @@ export class NLTaskService {
           return {
             ok: true, httpStatus: res.status || 200,
             title: parsed.title, description: parsed.description || '',
+            h1: String(parsed.h1 || '').slice(0, 300),
             text: String(parsed.text || '').slice(0, 2000),
+            mainText: String(parsed.mainText || '').slice(0, 2000),
             images: (parsed.images || []).length, links: (parsed.links || []).length,
             tags: Array.isArray(parsed.tags) ? parsed.tags : [],
             imageAlts: (parsed.images || []).map((i) => String(i.alt || '')).filter(Boolean).slice(0, 30),
@@ -464,6 +470,9 @@ export class NLTaskService {
             inspectFailures: res.inspectFailures || 0,
             promptVersion: res.promptVersion, promptHash: res.promptHash,
             provider: res.provider || decision.provider,
+            funnel: res.funnel || null,
+            coverage: res.coverage || null,
+            coverageSummary: res.coverage ? { totals: res.coverage.totals, coverageRate: res.coverage.coverageRate, gaps: res.coverage.gaps } : null,
           })
           if ((res.accepted && res.accepted.length) || (res.pending && res.pending.length)) {
             discovery = this._discoveryFromAgent(res, intent)
@@ -588,6 +597,8 @@ export class NLTaskService {
         cfgNo.queries = execQueries
         cfgNo.pendingSources = true
         cfgNo.agent = agentInfo
+        cfgNo.coverage = agentInfo.coverage || null
+        cfgNo.funnel = agentInfo.funnel || null
         cfgNo.rerank = rerank
         cfgNo.pendingCandidates = (discovery.pending || []).slice(0, 20)
         cfgNo.failure = failure
@@ -621,6 +632,8 @@ export class NLTaskService {
       config.conditions = conditions
       config.queries = execQueries
       config.agent = agentInfo
+      config.coverage = agentInfo.coverage || null
+      config.funnel = agentInfo.funnel || null
       config.rerank = rerank
       config.fallbackReason = agentInfo.fallbackReason || null
       config.pendingCandidates = (discovery.pending || []).slice(0, 20)
@@ -693,6 +706,11 @@ export class NLTaskService {
         reasons: [x.reason].filter(Boolean),
         engine: src.engine, query: src.query, rank: src.rank,
         evidence: x.evidence || null, inspected: x.inspected || null,
+        aiDecision: x.aiDecision || (status === 'accept' ? 'accepted' : (status === 'pending' ? 'pending' : 'rejected')),
+        aiReason: x.aiReason || x.reason || '',
+        aiEvidence: Array.isArray(x.aiEvidence) ? x.aiEvidence : [],
+        localDecision: status, finalStatus: status,
+        decisionTrace: Array.isArray(x.decisionTrace) ? x.decisionTrace : [],
         admission: x.evidence ? {
           strength: x.evidence.strength, verified: !!x.evidence.verified,
           contradiction: x.evidence.contradiction || null, reasons: x.evidence.reasons || [],
@@ -729,14 +747,20 @@ export class NLTaskService {
       queries: queryDetails.map((q) => q.q),
       queryDetails,
       engines: Array.from(new Set((res.queries || []).flatMap((q) => q.engines || []))),
-      results: (res.candidates || []).length,
+      results: (res.funnel && res.funnel.rawResults) || (res.candidates || []).length,
       candidates,
       seeds,
       pending: candidates.filter((c) => c.status === 'pending'),
       rejected: candidates.filter((c) => c.status === 'reject'),
       accepted: candidates.filter((c) => c.status === 'accept'),
       errors: [],
-      agent: { runId: res.runId, status: res.status, summary: res.summary, limitations: res.limitations, usage: res.usage },
+      funnel: res.funnel || null,
+      coverage: res.coverage || null,
+      agent: {
+        runId: res.runId, status: res.status, summary: res.summary, limitations: res.limitations, usage: res.usage,
+        funnel: res.funnel || null,
+        coverage: res.coverage ? { totals: res.coverage.totals, coverageRate: res.coverage.coverageRate, gaps: res.coverage.gaps } : null,
+      },
     }
   }
 
@@ -752,6 +776,8 @@ export class NLTaskService {
           status: c.status, relevance: c.relevance,
           imageUrl: c.imageUrl || null, imageMeta: c.image || null,
           evidence: c.evidence || null, inspected: c.inspected || null,
+          aiDecision: c.aiDecision || null, localDecision: c.localDecision || null,
+          finalStatus: c.finalStatus || c.status || null, decisionTrace: c.decisionTrace || null,
         })
       } catch { /* 来源记录失败不影响任务 */ }
     }
@@ -897,8 +923,14 @@ export class NLTaskService {
       fallbackReason: task.fallbackReason || cfg.fallbackReason || null,
       conditions: cfg.conditions || { original: task.prompt, ai: null, manual: null, effective: task.intent },
       queries: cfg.queries || [],
-      candidates: items.slice(0, 120),
+      candidates: items.slice(0, 180),
       counts,
+      coverage: normalizeCoverage(cfg.coverage || (cfg.agent && cfg.agent.coverage) || null),
+      coverageSummary: (() => {
+        const c = normalizeCoverage(cfg.coverage || (cfg.agent && cfg.agent.coverage) || null)
+        return c ? { totals: c.totals, coverageRate: c.coverageRate, gaps: c.gaps } : null
+      })(),
+      aiFunnel: cfg.funnel || (cfg.agent && cfg.agent.funnel) || null,
       funnel: {
         candidates: items.length,
         accepted: counts.accept || 0,

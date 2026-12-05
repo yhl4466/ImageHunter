@@ -127,7 +127,7 @@ function tail(text, n) {
 export function parseHtml(html, pageUrl) {
   const s = String(html || '')
   const out = {
-    title: '', lang: '', baseHref: '', canonical: '', description: '', h1: '', headings: [], text: '',
+    title: '', lang: '', baseHref: '', canonical: '', description: '', h1: '', headings: [], text: '', mainText: '',
     images: [], links: [],
     meta: { ogImage: [], twitterImage: [], description: '', robots: '' },
   }
@@ -135,6 +135,8 @@ export function parseHtml(html, pageUrl) {
   const cssChunks = []
   let titleText = ''
   let textBuf = ''
+  let mainBuf = ''
+  let mainDepth = 0
   let headingBuf = null
   let headingTag = ''
   const anchors = []
@@ -145,6 +147,7 @@ export function parseHtml(html, pageUrl) {
     const t = decodeEntities(raw).replace(/\s+/g, ' ')
     if (!t.trim()) return
     textBuf = (textBuf + ' ' + t).slice(-8000)
+    if (mainDepth > 0) mainBuf = (mainBuf + ' ' + t).slice(-8000)
     if (headingBuf != null) headingBuf = (headingBuf + ' ' + t).slice(0, 300)
     if (captionTarget) captionTarget.caption = (captionTarget.caption + ' ' + t).slice(0, 400)
     for (const a of anchors) a.text = (a.text + ' ' + t).slice(0, 300)
@@ -170,6 +173,7 @@ export function parseHtml(html, pageUrl) {
     if (s[lt + 1] === '/') {
       const m = /^<\/([a-zA-Z0-9:-]+)/.exec(s.slice(lt, lt + 40))
       const cname = m ? m[1].toLowerCase() : ''
+      if (cname === 'main' || cname === 'article') mainDepth = Math.max(0, mainDepth - 1)
       if (cname === 'a' && anchors.length) {
         const a = anchors.pop()
         const link = a.link
@@ -196,6 +200,7 @@ export function parseHtml(html, pageUrl) {
     if (!tag) { i = lt + 1; continue }
     const { name, attrs } = tag
     i = tag.end
+    if (name === 'main' || name === 'article') mainDepth += 1
 
     if (name === 'html' && attrs.lang) out.lang = attrs.lang
     if (name === 'base' && attrs.href && !out.baseHref) out.baseHref = attrs.href
@@ -277,6 +282,7 @@ export function parseHtml(html, pageUrl) {
   out.title = decodeEntities(titleText).replace(/\s+/g, ' ').trim()
   out.description = out.meta.description
   out.text = textBuf.trim().slice(0, 6000)
+  out.mainText = mainBuf.trim().slice(0, 6000)
   if (!out.h1 && out.headings.length) out.h1 = out.headings[0]
 
   for (const chunk of cssChunks) for (const u of cssUrls(chunk)) pushImage({ url: u, kind: 'css', width: 0, height: 0, alt: '', title: '', caption: '', nearbyText: '', anchorText: '' })

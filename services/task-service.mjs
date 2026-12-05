@@ -475,7 +475,17 @@ export class TaskService {
         this._emit('task:failed', { taskId: id, error: String(err.message || err) })
         return null
       })
-      .finally(() => { this.runners.delete(id) })
+      .finally(() => {
+        this.runners.delete(id)
+        // 爬虫结束后,如果下载队列已空且仍停在 download 阶段,补一次收尾。
+        const t = this.tasks.get(id)
+        if (t && t.status === TASK_STATUS.RUNNING && t.stage === TASK_STAGE.DOWNLOAD) {
+          try {
+            const dl = this.downloadStats ? this.downloadStats(id) : null
+            if (dl && !dl.active && !dl.queued) this.finalizeDownloads(id)
+          } catch { /* ignore */ }
+        }
+      })
 
     this.runners.set(id, { crawler, promise })
     return this.getTask(id)
@@ -493,11 +503,27 @@ export class TaskService {
     return this.getTask(id)
   }
 
+  _scheduleFinalize(id) {
+    this._finalizeTimers = this._finalizeTimers || new Map()
+    if (this._finalizeTimers.has(id)) return
+    const timer = setTimeout(() => {
+      this._finalizeTimers.delete(id)
+      this.finalizeDownloads(id)
+    }, 500)
+    if (timer && timer.unref) timer.unref()
+    this._finalizeTimers.set(id, timer)
+  }
+
   /** 下载队列排空:补齐最终任务状态与"已下载 X/目标 N",避免完成消息停在 0 */
   finalizeDownloads(id) {
     const task = this.tasks.get(id)
     if (!task) return null
     if (task.status === TASK_STATUS.CANCELLED || task.status === TASK_STATUS.FAILED || task.status === TASK_STATUS.INTERRUPTED) return null
+    // 下载队列可能只是"暂时"空了,爬虫仍在发现新图片;此时不能提前收尾。
+    if (this.runners.has(id)) {
+      this._scheduleFinalize(id)
+      return null
+    }
     if (task.stage !== TASK_STAGE.DOWNLOAD && !(task.status === TASK_STATUS.COMPLETED && task.stage === TASK_STAGE.DONE)) return null
     let counts
     try { counts = this.assets.statusCounts({ taskId: id }) } catch { counts = { total: 0, passed: 0, review: 0, filtered: 0 } }

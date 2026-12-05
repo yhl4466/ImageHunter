@@ -286,7 +286,7 @@ async function downloadBatch(query, items) {
 }
 
 /* ---------- 搜索 ---------- */
-function ctxNow() { return { proxy: settings.useProxy ? settings.proxy : null, keys: settings.keys || {}, searx: settings.searx || '' } }
+function ctxNow() { return { proxy: settings.useProxy ? settings.proxy : null, useProxy: !!settings.useProxy, keys: settings.keys || {}, searx: settings.searx || '' } }
 
 function activeEngines() {
   const list = (settings.engines || []).filter(function (id) { return !!ENGINES[id] })

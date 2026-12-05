@@ -128,5 +128,31 @@ export function dedupeAssets(list) {
     }
     map.set(k, merged)
   }
-  return [...map.values()]
+  const result = [...map.values()]
+  // 同一页面上同一条 alt/imgTitle 出现在多张不同图片上,通常是站点模板/合集页文本,
+  // 不能作为某一张图的局部证据;标出来让评分器降级为待复核。
+  const altCount = new Map()
+  const titleCount = new Map()
+  for (const a of result) {
+    const alt = String(a.alt || '').trim().toLowerCase()
+    const title = String(a.imgTitle || '').trim().toLowerCase()
+    const page = String(a.sourcePage || '')
+    if (alt) altCount.set(page + '\n' + alt, (altCount.get(page + '\n' + alt) || 0) + 1)
+    if (title) titleCount.set(page + '\n' + title, (titleCount.get(page + '\n' + title) || 0) + 1)
+  }
+  const maxAreaByPage = new Map()
+  for (const a of result) {
+    const page = String(a.sourcePage || '')
+    const area = (Number(a.width) || 0) * (Number(a.height) || 0)
+    if (page && area > (maxAreaByPage.get(page) || 0)) maxAreaByPage.set(page, area)
+  }
+  for (const a of result) {
+    const page = String(a.sourcePage || '')
+    const alt = String(a.alt || '').trim().toLowerCase()
+    const title = String(a.imgTitle || '').trim().toLowerCase()
+    if (alt && (altCount.get(page + '\n' + alt) || 0) > 1) a.altShared = true
+    if (title && (titleCount.get(page + '\n' + title) || 0) > 1) a.imgTitleShared = true
+    a.pageMaxArea = maxAreaByPage.get(page) || 0
+  }
+  return result
 }

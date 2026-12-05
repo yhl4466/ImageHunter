@@ -1,8 +1,8 @@
-# ImageHunter 3.4 · 自然语言驱动的图片采集工作站
+# ImageHunter 3.4.1 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-90%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-121%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -15,6 +15,16 @@
 
 AI 只负责理解意图与生成搜索策略;真正的抓取、解析、筛选、下载仍然由传统爬虫内核完成。
 原有的多源搜索、手动 URL 采集、任务管理、SSE 实时更新全部保留。
+
+## 〇、3.4.1 搜索覆盖与多语言证据
+
+3.4.1 修复真实任务"AI 接受 8、任务接受 0":主体括号拆分、名称+作品组合证据、动态工具目录、覆盖计划/缺口、AI/本地/最终三层漏斗、页面类型门与图片级证据门。
+
+- 真实历史任务 `task_f9b776a6-eaa` 的根因与离线回放:[docs/DIAGNOSIS-3.4.1.md](docs/DIAGNOSIS-3.4.1.md)
+- 交付、真实运行、UI 截图与限制:[docs/ACCEPTANCE-3.4.1.md](docs/ACCEPTANCE-3.4.1.md)
+- 权威真实任务 `task_19707b81-10b`:6 个种子、153 条候选、10 通过/143 待复核、1 张去重后下载(看图确认为伊蕾娜)
+- 同代码另一次运行 `task_859b4a6b-3f9` 只找到资料页,本地准入 0,系统如实结束为无来源,不回退规则搜索凑数
+- 测试:`npm test` → **121 / 121 通过**
 
 ## 〇、3.4 专项修复(AI 真实运行 / 任务生命周期 / 可观测性)
 

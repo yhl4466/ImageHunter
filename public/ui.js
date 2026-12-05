@@ -25,6 +25,7 @@
     'ai:response': '模型返回', 'ai:action': 'AI Action', 'ai:decision': 'AI 决策', 'ai:search': '搜索汇总',
     'ai:inspect': '网页检查', 'ai:inspect:start': '开始检查', 'ai:tool': '工具调用', 'ai:finish': 'AI 结束',
     'ai:error': 'AI 错误', 'ai:budget': '预算停止', 'ai:rerank': 'AI 复核', 'ai:intent': 'AI 解析',
+    'ai:coverage': '搜索覆盖',
     'search:start': '搜索开始', 'search:end': '搜索结束', 'search:error': '搜索失败',
     'source:discovered': '来源发现', 'source:candidate': '候选审核',
     'crawl:page-fetched': '抓取成功', 'crawl:page-failed': '抓取失败', 'crawl:page-discovered': '发现页面',
@@ -486,7 +487,7 @@
     if (task.intent) {
       html += intentPanel(task)
       if (task.config && task.config.agent && task.config.agent.enabled) html += '<div class="panel"><h3>AI 搜索轨迹 <small>轮次 / 查询 / 检查 / Token</small></h3><div id="ai-trace-box"><div class="empty">加载中…</div></div></div>'
-      html += '<div class="panel"><h3>检索诊断 <small>候选准入 / 查询 / 访问状态</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
+      html += '<div class="panel"><h3>检索诊断 / 搜索覆盖 <small>覆盖状态 · Provider 效果 · 准入漏斗 · 候选证据</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
     }
 
     html += '<div class="panel"><h3>抓取队列 <small>按优先级排序</small></h3><div id="queue-box"><div class="empty">加载中…</div></div></div>'
@@ -880,12 +881,75 @@
     return html
   }
 
+  function coveragePill(status, label) {
+    var map = {
+      'searched': ['ok', '已搜索'], 'partial': ['warn', '部分覆盖'], 'failed': ['bad', '搜索失败'],
+      'no-tools': ['idle', '没有工具'], 'available-unsearched': ['warn', '有工具未搜索'],
+      'budget-exhausted': ['warn', '预算不足'], 'not-applicable': ['idle', '不适用'],
+      'unevaluated': ['idle', '未评估'], 'searching': ['run', '搜索中'],
+    }
+    var m = map[status] || ['idle', label || status || '—']
+    return '<span class="pill ' + m[0] + '">' + esc(label || m[1]) + '</span>'
+  }
+
+  function renderCoverage(d) {
+    var cov = d && d.coverage
+    var ai = (d && d.aiFunnel) || {}
+    var html = ''
+    if (cov) {
+      var t = cov.totals || {}
+      html += '<div class="cards">' +
+        stat('搜索方向', fmtNum(t.planned), '适用 ' + fmtNum(t.applicable) + ' · 有工具 ' + fmtNum(t.applicableWithTools == null ? t.applicable : t.applicableWithTools) + ' · 覆盖率 ' + (cov.coverageRate == null ? '—' : Math.round(cov.coverageRate * 100) + '%')) +
+        stat('已搜索', fmtNum((t.searched || 0) + (t.partial || 0)), '部分 ' + fmtNum(t.partial) + ' · 失败 ' + fmtNum(t.failed)) +
+        stat('未搜索', fmtNum(t.unsearched), '有工具但未执行') +
+        stat('不可用/预算', fmtNum(t.noTools || 0) + ' / ' + fmtNum(t.budgetExhausted || 0), 'Provider ' + fmtNum(t.providersAvailable) + ' 个有记录') +
+        '</div>'
+      if (cov.gaps && cov.gaps.length) {
+        html += '<div class="stall">覆盖缺口:' + cov.gaps.map(function (g) { return esc(g.label || g.id) }).join('、') + '</div>'
+      }
+      var dirs = cov.directions || []
+      html += '<div class="reason" style="margin-top:8px">来源方向实际执行状态(来自真实 search 调用,不是模型自述)</div>'
+      html += '<table><thead><tr><th>方向</th><th>适用</th><th>状态</th><th>可用 Provider</th><th>执行 Provider</th><th>查询</th><th>原始</th><th>新候选</th><th>接受</th><th>原因</th></tr></thead><tbody>' +
+        dirs.map(function (x) {
+          return '<tr><td>' + esc(x.label || x.id) + '</td><td>' + (x.applicable ? '是' : '否') + '</td>' +
+            '<td>' + coveragePill(x.status, x.statusLabel) + '</td>' +
+            '<td class="mono">' + esc((x.providers || []).join(',')) + '</td>' +
+            '<td class="mono">' + esc((x.providersUsed || []).join(',')) + '</td>' +
+            '<td>' + fmtNum((x.queries || []).length) + '</td><td>' + fmtNum(x.rawResults) + '</td>' +
+            '<td>' + fmtNum(x.newCandidates) + '</td><td>' + fmtNum(x.accepted) + '</td>' +
+            '<td class="reason">' + esc(x.reason || (x.errors && x.errors.length ? x.errors[0].error : '')) + '</td></tr>'
+        }).join('') + '</tbody></table>'
+      var ps = cov.providers || []
+      if (ps.length) {
+        html += '<div class="reason" style="margin-top:10px">Provider 实际效果</div>'
+        html += '<table><thead><tr><th>Provider</th><th>类型</th><th>查询</th><th>成功</th><th>失败</th><th>原始结果</th><th>新候选</th><th>错误</th></tr></thead><tbody>' +
+          ps.map(function (p) {
+            return '<tr><td class="mono">' + esc(p.name || p.id) + '</td><td>' + esc(p.mode || '') + '</td>' +
+              '<td>' + fmtNum(p.queries) + '</td><td>' + fmtNum(p.ok) + '</td><td>' + fmtNum(p.failed) + '</td>' +
+              '<td>' + fmtNum(p.rawResults) + '</td><td>' + fmtNum(p.newCandidates) + '</td>' +
+              '<td class="reason">' + esc((p.errors && p.errors[0] && p.errors[0].error) || '') + '</td></tr>'
+          }).join('') + '</tbody></table>'
+      }
+    } else {
+      html += '<div class="reason">本任务没有持久化的搜索覆盖报告(旧任务或规则模式)。</div>'
+    }
+    html += '<div class="reason" style="margin-top:10px">候选准入漏斗</div>'
+    html += '<div class="cards">' +
+      stat('AI 决策', fmtNum(ai.aiAccepted) + ' / ' + fmtNum(ai.aiPending) + ' / ' + fmtNum(ai.aiRejected), '接受 / 待验证 / 拒绝 · 未提及 ' + fmtNum(ai.aiUnmentioned) + ' · 强制收尾 ' + fmtNum(ai.aiForced)) +
+      stat('本地审核', fmtNum(ai.localAccepted) + ' / ' + fmtNum(ai.localPending) + ' / ' + fmtNum(ai.localRejected), '接受 / 待验证 / 拒绝') +
+      stat('修正', fmtNum(ai.localPromoted), 'AI 待验证→本地接受 · 降级 ' + fmtNum(ai.localDowngraded)) +
+      stat('最终种子', fmtNum(ai.finalSeeds), '原始结果 ' + fmtNum(ai.rawResults) + ' · 去重候选 ' + fmtNum(ai.candidates)) +
+      '</div>'
+    return html
+  }
+
   function renderDiagnostics(d) {
     if (!d) return '<div class="empty">没有诊断数据</div>'
     var c = d.conditions || {}
     var f = d.funnel || {}
     var counts = d.counts || {}
-    var html = '<div class="cards" style="margin-bottom:3px">' +
+    var html = '<div class="coverage-report">' + renderCoverage(d) + '</div>'
+    html += '<div class="cards" style="margin-bottom:3px">' +
       stat('候选网页', fmtNum(f.candidates), '接受 ' + fmtNum(f.accepted) + ' · 待验证 ' + fmtNum(f.pending) + ' · 拒绝 ' + fmtNum(f.rejected)) +
       stat('访问受限', fmtNum((f.rateLimited || 0) + (f.restricted || 0)), '429 ' + fmtNum(f.rateLimited) + ' · 403/robots ' + fmtNum(f.restricted)) +
       stat('正式种子', fmtNum(f.seeds), '不可访问 ' + fmtNum(f.unreachable)) +
@@ -910,6 +974,16 @@
     if (!items.length) {
       html += '<div class="empty">没有候选记录</div>'
       return html
+    }
+    if (d.aiFunnel || items.some(function (x) { return x.aiDecision; })) {
+      var decRows = items.map(function (x) {
+        var trace = (x.decisionTrace || []).map(function (t) { return t.layer + ':' + (t.decision || t.status || '') + (t.reason ? '(' + t.reason + ')' : '') }).join(' → ')
+        return '<tr><td class="mono">' + esc(x.id) + '</td><td>' + esc((x.title || '').slice(0, 50)) + '</td>' +
+          '<td>' + esc(x.aiDecision || '—') + '</td><td>' + esc(x.localDecision || '—') + '</td>' +
+          '<td>' + statusPillSource(x.finalStatus || x.status) + '</td>' +
+          '<td class="reason"><details><summary>查看理由/证据链</summary><pre>' + esc(JSON.stringify({ aiReason: x.aiReason, trace: x.decisionTrace, evidence: x.evidence, inspected: x.inspected }, null, 2).slice(0, 5000)) + '</pre></details></td></tr>'
+      }).join('')
+      html += '<div class="reason" style="margin-top:10px">候选决策链(AI → 本地 → 最终)</div><table><thead><tr><th>ID</th><th>标题</th><th>AI</th><th>本地</th><th>最终</th><th>理由/证据</th></tr></thead><tbody>' + decRows + '</tbody></table>'
     }
     var rows = items.map(function (x) {
       var ev = x.evidence || (x.reason && x.reason.admission) || null
@@ -1240,7 +1314,7 @@
       'nl:task-created', 'nl:intent', 'nl:fallback',
       'ai:intent', 'ai:started', 'ai:run', 'ai:skipped', 'ai:request', 'ai:response', 'ai:action',
       'ai:decision', 'ai:search', 'ai:inspect', 'ai:inspect:start', 'ai:tool', 'ai:finish',
-      'ai:error', 'ai:budget', 'ai:rerank', 'ai:tested',
+      'ai:error', 'ai:budget', 'ai:rerank', 'ai:tested', 'ai:coverage',
       'search:start', 'search:end', 'search:error',
       'source:discovered', 'source:candidate',
       'crawl:page-fetched', 'crawl:page-failed', 'crawl:page-discovered', 'crawl:page-skipped',
@@ -1262,6 +1336,15 @@
   }
   var rerenderTimer = null
   var traceTimer = null
+  var diagTimer = null
+  async function refreshDiagnostics() {
+    if (!ACT.taskId) return
+    try {
+      var d = await api('/api/nl/tasks/' + ACT.taskId + '/diagnostics')
+      var box = $('#diag-box')
+      if (box) box.innerHTML = renderDiagnostics(d)
+    } catch (e) { /* 活动区已显示错误,诊断刷新失败不打断页面 */ }
+  }
   function onEvent(type, data) {
     // crawler:stats 是高频心跳,不进入活动列表,也不重置"最后活动"时间,避免掩盖真实停滞
     if (type === 'crawler:stats') return
@@ -1271,6 +1354,10 @@
       if (['ai:response', 'ai:finish', 'ai:error', 'ai:rerank', 'task:stage', 'source:candidate'].indexOf(type) >= 0) {
         clearTimeout(traceTimer)
         traceTimer = setTimeout(function () { loadTrace() }, 900)
+      }
+      if (['ai:coverage', 'ai:finish', 'task:completed', 'task:download-summary'].indexOf(type) >= 0) {
+        clearTimeout(diagTimer)
+        diagTimer = setTimeout(refreshDiagnostics, 1200)
       }
       return
     }

@@ -4,6 +4,8 @@ import { ensureBrowser } from '../browser.mjs'
 const url = process.argv[2] || 'http://127.0.0.1:8899/'
 const out = process.argv[3] || 'screenshots/ui.png'
 const waitMs = Number(process.argv[4] || 3500)
+const height = Number(process.argv[5] || 900)
+const selector = process.argv[6] || ''
 
 const port = await ensureBrowser()
 const target = await new Promise((resolve, reject) => {
@@ -28,9 +30,13 @@ ws.onmessage = (ev) => {
   }
 }
 await send('Page.enable')
-await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+await send('Emulation.setDeviceMetricsOverride', { width: 1440, height, deviceScaleFactor: 1, mobile: false })
 await send('Page.navigate', { url })
 await new Promise((r) => setTimeout(r, waitMs))
+if (selector) {
+  await send('Runtime.evaluate', { expression: 'var e=document.querySelector(' + JSON.stringify(selector) + '); if(e) e.scrollIntoView({block:"start"});', returnByValue: true })
+  await new Promise((r) => setTimeout(r, 800))
+}
 const shot = await send('Page.captureScreenshot', { format: 'png' })
 fs.mkdirSync(out.replace(/[\\/][^\\/]+$/, ''), { recursive: true })
 fs.writeFileSync(out, Buffer.from(shot.data, 'base64'))

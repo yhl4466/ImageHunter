@@ -1,0 +1,2076 @@
+{
+  "startedAt": "2026-12-05T13:55:38.354Z",
+  "taskId": "task_859b4a6b-3f9",
+  "createMs": 118,
+  "stages": [
+    {
+      "at": "2026-12-05T13:55:39.367Z",
+      "stage": "agent-planning",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:55:42.449Z",
+      "stage": "search",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:55:58.896Z",
+      "stage": "inspect",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:56:00.945Z",
+      "stage": "search",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:56:15.395Z",
+      "stage": "inspect",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:57:03.992Z",
+      "stage": "review",
+      "status": "COMPLETED"
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "review",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_016dc539-973",
+    "status": "done",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "no-sources",
+    "rounds": 4,
+    "searches": 16,
+    "inspects": 4,
+    "usage": {
+      "promptTokens": 58015,
+      "completionTokens": 2468,
+      "totalTokens": 60483,
+      "calls": 4,
+      "cachedCalls": 0
+    },
+    "summary": "围绕伊蕾娜(魔女之旅)插画/同人图/官图,覆盖插画社区、通用图片、官方网页三方向。Pixiv/Danbooru定向检索返回0,中文图源多为无来源直链。接受6个有真实来源页的官方/资料页候选,另有多个标题明确但无来源页的直链候选列为待验证。",
+    "limitations": [
+      "Pixiv与Danbooru定向检索均返回0结果,未能直接获取社区插画来源页",
+      "大量中文图源为图片直链无来源页,无法验证",
+      "搜索预算耗尽,未能进一步检索wiki图库与更多社区来源"
+    ],
+    "mode": "ai",
+    "error": null,
+    "elapsedMs": 84311,
+    "accepted": 0,
+    "pending": 48,
+    "rejected": 23,
+    "candidates": 71,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 2,
+    "promptVersion": "search-agent/3.4.1",
+    "promptHash": "4d0967eb2900f3ed",
+    "funnel": {
+      "rawResults": 73,
+      "duplicateResults": 2,
+      "candidates": 71,
+      "aiAccepted": 6,
+      "aiPending": 7,
+      "aiRejected": 23,
+      "aiUnmentioned": 35,
+      "aiForced": 0,
+      "localAccepted": 0,
+      "localPending": 48,
+      "localRejected": 23,
+      "localDowngraded": 6,
+      "localPromoted": 0,
+      "finalSeeds": 0,
+      "crawledSources": null
+    },
+    "coverage": {
+      "generatedAt": "2026-12-05T13:57:03.172Z",
+      "totals": {
+        "planned": 6,
+        "applicable": 4,
+        "applicableWithTools": 3,
+        "searched": 1,
+        "partial": 2,
+        "unsearched": 0,
+        "noTools": 2,
+        "failed": 0,
+        "budgetExhausted": 0,
+        "notApplicable": 1,
+        "providersAvailable": 9,
+        "queries": 16
+      },
+      "coverageRate": 1,
+      "directions": [
+        {
+          "id": "web_general",
+          "label": "通用网页搜索",
+          "applicable": true,
+          "applicableReason": "所有需求都需要网页来源发现",
+          "hasTools": true,
+          "providers": [
+            "bing-web",
+            "ddg-web"
+          ],
+          "unavailable": [],
+          "status": "partial",
+          "queries": [
+            {
+              "query": "魔女之旅 伊蕾娜 官方 插画",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:55:52.192Z"
+            },
+            {
+              "query": "魔女之旅 伊蕾娜 官方 插画",
+              "engine": "bing-cn-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:55:52.198Z"
+            },
+            {
+              "query": "elaina majo no tabitabi official art",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:55:55.869Z"
+            },
+            {
+              "query": "魔女の旅々 エレイナ 公式 イラスト",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 3,
+              "at": "2026-12-05T13:56:08.031Z"
+            }
+          ],
+          "providersUsed": [
+            "bing-web",
+            "bing-cn-web"
+          ],
+          "searchStarts": 4,
+          "searchOk": 4,
+          "searchFailed": 0,
+          "rawResults": 29,
+          "newCandidates": 29,
+          "duplicates": 0,
+          "inspects": 3,
+          "accepted": 0,
+          "rejected": 13,
+          "zeroResultSearches": 1,
+          "errors": [],
+          "reason": "搜索预算耗尽,wiki图库检索未完成",
+          "plannedQueries": [
+            "魔女の旅々 エレイナ 公式 イラスト",
+            "elaina majo no tabitabi wiki gallery"
+          ],
+          "budgetLimited": true,
+          "statusLabel": "部分覆盖",
+          "isGap": false
+        },
+        {
+          "id": "image_general",
+          "label": "通用图片搜索",
+          "applicable": true,
+          "applicableReason": "图片搜索是主要候选来源",
+          "hasTools": true,
+          "providers": [
+            "bing_all",
+            "bing",
+            "duckduckgo"
+          ],
+          "unavailable": [],
+          "status": "searched",
+          "queries": [
+            {
+              "query": "伊蕾娜 魔女之旅 插画",
+              "engine": "bing_all",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:43.648Z"
+            },
+            {
+              "query": "伊蕾娜 魔女之旅 插画",
+              "engine": "so360",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:43.655Z"
+            },
+            {
+              "query": "elaina witch illustration",
+              "engine": "duckduckgo",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:44.964Z"
+            },
+            {
+              "query": "エレイナ 魔女の旅々 イラスト",
+              "engine": "bing_all",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:00.907Z"
+            },
+            {
+              "query": "エレイナ 魔女の旅々 イラスト",
+              "engine": "bing",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:02.815Z"
+            },
+            {
+              "query": "エレイナ 魔女の旅々 イラスト",
+              "engine": "duckduckgo",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:02.829Z"
+            },
+            {
+              "query": "elaina majo no tabitabi fanart",
+              "engine": "bing_all",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:05.877Z"
+            }
+          ],
+          "providersUsed": [
+            "bing_all",
+            "so360",
+            "duckduckgo",
+            "bing"
+          ],
+          "searchStarts": 7,
+          "searchOk": 7,
+          "searchFailed": 0,
+          "rawResults": 34,
+          "newCandidates": 32,
+          "duplicates": 2,
+          "inspects": 1,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 2,
+          "errors": [],
+          "reason": "首轮中文图源多为无来源页直链,需补充英文/日文检索获取带来源页结果",
+          "plannedQueries": [
+            "エレイナ 魔女の旅々 イラスト",
+            "elaina majo no tabitabi fanart"
+          ],
+          "statusLabel": "已搜索",
+          "isGap": false
+        },
+        {
+          "id": "image_community",
+          "label": "插画/创作社区",
+          "applicable": true,
+          "applicableReason": "插画/动漫类需求适合创作社区",
+          "hasTools": true,
+          "providers": [
+            "pixiv",
+            "danbooru"
+          ],
+          "unavailable": [],
+          "status": "partial",
+          "queries": [
+            {
+              "query": "伊蕾娜 魔女之旅 插画 pixiv",
+              "engine": "pixiv",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:41.944Z"
+            },
+            {
+              "query": "elaina majo no tabitabi illustration",
+              "engine": "danbooru",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:43.036Z"
+            },
+            {
+              "query": "elaina witch illustration",
+              "engine": "artstation",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:55:44.977Z"
+            },
+            {
+              "query": "エレイナ 魔女の旅々 イラスト",
+              "engine": "pixiv",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:00.902Z"
+            },
+            {
+              "query": "elaina_(majo_no_tabitabi)",
+              "engine": "danbooru",
+              "mode": "image",
+              "round": 3,
+              "at": "2026-12-05T13:56:02.394Z"
+            }
+          ],
+          "providersUsed": [
+            "pixiv",
+            "danbooru",
+            "artstation"
+          ],
+          "searchStarts": 5,
+          "searchOk": 5,
+          "searchFailed": 0,
+          "rawResults": 10,
+          "newCandidates": 10,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 10,
+          "zeroResultSearches": 4,
+          "errors": [],
+          "reason": "Pixiv/Danbooru定向检索0结果,预算耗尽未能换更多标签重试",
+          "plannedQueries": [
+            "エレイナ 魔女の旅々 pixiv",
+            "elaina_(majo_no_tabitabi) danbooru"
+          ],
+          "budgetLimited": true,
+          "statusLabel": "部分覆盖",
+          "isGap": false
+        },
+        {
+          "id": "open_archive",
+          "label": "开放授权/馆藏",
+          "applicable": false,
+          "applicableReason": "插画类需求,开放馆藏优先级低",
+          "hasTools": true,
+          "providers": [
+            "wikimedia",
+            "openverse",
+            "artic",
+            "cleveland",
+            "nasa",
+            "loc"
+          ],
+          "unavailable": [],
+          "status": "not-applicable",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "动漫角色同人插画不属于公共领域馆藏范围",
+          "statusLabel": "不适用",
+          "isGap": false
+        },
+        {
+          "id": "stock_api",
+          "label": "授权图库 API",
+          "applicable": false,
+          "applicableReason": "非照片类需求,授权图库优先级低",
+          "hasTools": false,
+          "providers": [],
+          "unavailable": [
+            {
+              "id": "unsplash",
+              "reason": "未配置 unsplash API Key"
+            },
+            {
+              "id": "pexels",
+              "reason": "未配置 pexels API Key"
+            },
+            {
+              "id": "flickr",
+              "reason": "未配置 flickr API Key"
+            },
+            {
+              "id": "pixabay",
+              "reason": "未配置 pixabay API Key"
+            }
+          ],
+          "status": "no-tools",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "Unsplash/Pexels/Flickr/Pixabay均未配置Key",
+          "statusLabel": "没有可用工具",
+          "isGap": false
+        },
+        {
+          "id": "self_hosted",
+          "label": "自建聚合搜索",
+          "applicable": true,
+          "applicableReason": "自建聚合搜索可补充通用来源",
+          "hasTools": false,
+          "providers": [],
+          "unavailable": [
+            {
+              "id": "searx-web",
+              "reason": "未配置 SearXNG 实例地址"
+            },
+            {
+              "id": "searx",
+              "reason": "未配置 SearXNG 实例地址"
+            }
+          ],
+          "status": "no-tools",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "SearXNG未配置实例地址",
+          "statusLabel": "没有可用工具",
+          "isGap": false
+        }
+      ],
+      "gaps": [],
+      "providers": [
+        {
+          "id": "pixiv",
+          "name": "Pixiv(站点定向)",
+          "mode": "image",
+          "category": "image_community",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "danbooru",
+          "name": "Danbooru(站点定向)",
+          "mode": "image",
+          "category": "image_community",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing_all",
+          "name": "Bing 全量(未过滤)",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 3,
+          "ok": 3,
+          "failed": 0,
+          "rawResults": 21,
+          "newCandidates": 19,
+          "duplicates": 2,
+          "errors": []
+        },
+        {
+          "id": "so360",
+          "name": "360 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 10,
+          "newCandidates": 10,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "duckduckgo",
+          "name": "DuckDuckGo 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "artstation",
+          "name": "ArtStation",
+          "mode": "image",
+          "category": "image_community",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 10,
+          "newCandidates": 10,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing-web",
+          "name": "Bing 网页",
+          "mode": "web",
+          "category": "web_general",
+          "queries": 3,
+          "ok": 3,
+          "failed": 0,
+          "rawResults": 29,
+          "newCandidates": 29,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing-cn-web",
+          "name": "Bing 中国站网页",
+          "mode": "web",
+          "category": "web_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing",
+          "name": "Bing 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 3,
+          "newCandidates": 3,
+          "duplicates": 0,
+          "errors": []
+        }
+      ],
+      "domains": [
+        {
+          "domain": "www.artstation.com",
+          "candidates": 10,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 10,
+          "engines": [
+            "artstation"
+          ]
+        },
+        {
+          "domain": "i0.hdslb.com",
+          "candidates": 6,
+          "accepted": 0,
+          "pending": 6,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "zhidao.baidu.com",
+          "candidates": 6,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 6,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "bobopic.com",
+          "candidates": 3,
+          "accepted": 0,
+          "pending": 3,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.duitang.com",
+          "candidates": 3,
+          "accepted": 0,
+          "pending": 3,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.jjwxc.net",
+          "candidates": 3,
+          "accepted": 0,
+          "pending": 3,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "mikagogo.com",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 2,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "bizhi.cheetahfun.com",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 2,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.zhihu.com",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "bbs.csdn.net",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 2,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "wandering-witch.fandom.com",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 2,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "wap.jjwxc.com",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 2,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.moehui.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "c-ssl.dtstatic.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "i2.hdslb.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "pics2.baidu.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "en.wikipedia.org",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "hero.fandom.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.tiktok.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "myanimelist.net",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "baike.baidu.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "tvtropes.org",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "starlight-night.fandom.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.elainaofficial.top",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.proof-toy.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "stvitaljrvics.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.gamer.ne.jp",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "doujinevent.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "charactrend.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "neoapo.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "sumapo.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "fnex.hatenablog.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "hobby.watch.impress.co.jp",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "nanjchannel.jp",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "landcareaustralia.org.au",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "www.qianxingtu.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "t.me",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.tianyabooks.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "chuangshi.qq.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "weread.qq.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        }
+      ],
+      "budget": {
+        "searches": 16,
+        "maxSearches": 16,
+        "rounds": 4,
+        "maxRounds": 4,
+        "tokens": 60483,
+        "tokenBudget": 80000
+      },
+      "guardRounds": 0,
+      "budgetLimited": [
+        "image_community",
+        "web_general"
+      ],
+      "searchedDirectionIds": [
+        "image_general",
+        "web_general",
+        "image_community"
+      ],
+      "unsearchedDirectionIds": []
+    },
+    "coverageSummary": {
+      "totals": {
+        "planned": 6,
+        "applicable": 4,
+        "applicableWithTools": 3,
+        "searched": 1,
+        "partial": 2,
+        "unsearched": 0,
+        "noTools": 2,
+        "failed": 0,
+        "budgetExhausted": 0,
+        "notApplicable": 1,
+        "providersAvailable": 9,
+        "queries": 16
+      },
+      "coverageRate": 1,
+      "gaps": []
+    }
+  },
+  "discovery": {
+    "counts": {
+      "pending": 48,
+      "reject": 23
+    },
+    "funnel": {
+      "candidates": 71,
+      "accepted": 0,
+      "pending": 48,
+      "rejected": 23,
+      "rateLimited": 0,
+      "restricted": 0,
+      "unreachable": 0,
+      "seeds": 0,
+      "pagesFetched": 0,
+      "imagesStored": 0
+    },
+    "failure": {
+      "stage": "source-review",
+      "code": "needs-review",
+      "message": "有 48 个候选证据不足,已进入待人工复核;没有来源通过准入审查,未启动爬虫"
+    }
+  },
+  "funnel": {
+    "rawResults": 73,
+    "duplicateResults": 2,
+    "candidates": 71,
+    "aiAccepted": 6,
+    "aiPending": 7,
+    "aiRejected": 23,
+    "aiUnmentioned": 35,
+    "aiForced": 0,
+    "localAccepted": 0,
+    "localPending": 48,
+    "localRejected": 23,
+    "localDowngraded": 6,
+    "localPromoted": 0,
+    "finalSeeds": 0,
+    "crawledSources": null
+  },
+  "coverage": {
+    "generatedAt": "2026-12-05T13:57:03.172Z",
+    "totals": {
+      "planned": 6,
+      "applicable": 4,
+      "applicableWithTools": 3,
+      "searched": 1,
+      "partial": 2,
+      "unsearched": 0,
+      "noTools": 2,
+      "failed": 0,
+      "budgetExhausted": 0,
+      "notApplicable": 1,
+      "providersAvailable": 9,
+      "queries": 16
+    },
+    "coverageRate": 1,
+    "directions": [
+      {
+        "id": "web_general",
+        "label": "通用网页搜索",
+        "applicable": true,
+        "applicableReason": "所有需求都需要网页来源发现",
+        "hasTools": true,
+        "providers": [
+          "bing-web",
+          "ddg-web"
+        ],
+        "unavailable": [],
+        "status": "partial",
+        "queries": [
+          {
+            "query": "魔女之旅 伊蕾娜 官方 插画",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:55:52.192Z"
+          },
+          {
+            "query": "魔女之旅 伊蕾娜 官方 插画",
+            "engine": "bing-cn-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:55:52.198Z"
+          },
+          {
+            "query": "elaina majo no tabitabi official art",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:55:55.869Z"
+          },
+          {
+            "query": "魔女の旅々 エレイナ 公式 イラスト",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 3,
+            "at": "2026-12-05T13:56:08.031Z"
+          }
+        ],
+        "providersUsed": [
+          "bing-web",
+          "bing-cn-web"
+        ],
+        "searchStarts": 4,
+        "searchOk": 4,
+        "searchFailed": 0,
+        "rawResults": 29,
+        "newCandidates": 29,
+        "duplicates": 0,
+        "inspects": 3,
+        "accepted": 0,
+        "rejected": 13,
+        "zeroResultSearches": 1,
+        "errors": [],
+        "reason": "搜索预算耗尽,wiki图库检索未完成",
+        "plannedQueries": [
+          "魔女の旅々 エレイナ 公式 イラスト",
+          "elaina majo no tabitabi wiki gallery"
+        ],
+        "budgetLimited": true,
+        "statusLabel": "部分覆盖",
+        "isGap": false
+      },
+      {
+        "id": "image_general",
+        "label": "通用图片搜索",
+        "applicable": true,
+        "applicableReason": "图片搜索是主要候选来源",
+        "hasTools": true,
+        "providers": [
+          "bing_all",
+          "bing",
+          "duckduckgo"
+        ],
+        "unavailable": [],
+        "status": "searched",
+        "queries": [
+          {
+            "query": "伊蕾娜 魔女之旅 插画",
+            "engine": "bing_all",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:43.648Z"
+          },
+          {
+            "query": "伊蕾娜 魔女之旅 插画",
+            "engine": "so360",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:43.655Z"
+          },
+          {
+            "query": "elaina witch illustration",
+            "engine": "duckduckgo",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:44.964Z"
+          },
+          {
+            "query": "エレイナ 魔女の旅々 イラスト",
+            "engine": "bing_all",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:00.907Z"
+          },
+          {
+            "query": "エレイナ 魔女の旅々 イラスト",
+            "engine": "bing",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:02.815Z"
+          },
+          {
+            "query": "エレイナ 魔女の旅々 イラスト",
+            "engine": "duckduckgo",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:02.829Z"
+          },
+          {
+            "query": "elaina majo no tabitabi fanart",
+            "engine": "bing_all",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:05.877Z"
+          }
+        ],
+        "providersUsed": [
+          "bing_all",
+          "so360",
+          "duckduckgo",
+          "bing"
+        ],
+        "searchStarts": 7,
+        "searchOk": 7,
+        "searchFailed": 0,
+        "rawResults": 34,
+        "newCandidates": 32,
+        "duplicates": 2,
+        "inspects": 1,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 2,
+        "errors": [],
+        "reason": "首轮中文图源多为无来源页直链,需补充英文/日文检索获取带来源页结果",
+        "plannedQueries": [
+          "エレイナ 魔女の旅々 イラスト",
+          "elaina majo no tabitabi fanart"
+        ],
+        "statusLabel": "已搜索",
+        "isGap": false
+      },
+      {
+        "id": "image_community",
+        "label": "插画/创作社区",
+        "applicable": true,
+        "applicableReason": "插画/动漫类需求适合创作社区",
+        "hasTools": true,
+        "providers": [
+          "pixiv",
+          "danbooru"
+        ],
+        "unavailable": [],
+        "status": "partial",
+        "queries": [
+          {
+            "query": "伊蕾娜 魔女之旅 插画 pixiv",
+            "engine": "pixiv",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:41.944Z"
+          },
+          {
+            "query": "elaina majo no tabitabi illustration",
+            "engine": "danbooru",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:43.036Z"
+          },
+          {
+            "query": "elaina witch illustration",
+            "engine": "artstation",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:55:44.977Z"
+          },
+          {
+            "query": "エレイナ 魔女の旅々 イラスト",
+            "engine": "pixiv",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:00.902Z"
+          },
+          {
+            "query": "elaina_(majo_no_tabitabi)",
+            "engine": "danbooru",
+            "mode": "image",
+            "round": 3,
+            "at": "2026-12-05T13:56:02.394Z"
+          }
+        ],
+        "providersUsed": [
+          "pixiv",
+          "danbooru",
+          "artstation"
+        ],
+        "searchStarts": 5,
+        "searchOk": 5,
+        "searchFailed": 0,
+        "rawResults": 10,
+        "newCandidates": 10,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 10,
+        "zeroResultSearches": 4,
+        "errors": [],
+        "reason": "Pixiv/Danbooru定向检索0结果,预算耗尽未能换更多标签重试",
+        "plannedQueries": [
+          "エレイナ 魔女の旅々 pixiv",
+          "elaina_(majo_no_tabitabi) danbooru"
+        ],
+        "budgetLimited": true,
+        "statusLabel": "部分覆盖",
+        "isGap": false
+      },
+      {
+        "id": "open_archive",
+        "label": "开放授权/馆藏",
+        "applicable": false,
+        "applicableReason": "插画类需求,开放馆藏优先级低",
+        "hasTools": true,
+        "providers": [
+          "wikimedia",
+          "openverse",
+          "artic",
+          "cleveland",
+          "nasa",
+          "loc"
+        ],
+        "unavailable": [],
+        "status": "not-applicable",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "动漫角色同人插画不属于公共领域馆藏范围",
+        "statusLabel": "不适用",
+        "isGap": false
+      },
+      {
+        "id": "stock_api",
+        "label": "授权图库 API",
+        "applicable": false,
+        "applicableReason": "非照片类需求,授权图库优先级低",
+        "hasTools": false,
+        "providers": [],
+        "unavailable": [
+          {
+            "id": "unsplash",
+            "reason": "未配置 unsplash API Key"
+          },
+          {
+            "id": "pexels",
+            "reason": "未配置 pexels API Key"
+          },
+          {
+            "id": "flickr",
+            "reason": "未配置 flickr API Key"
+          },
+          {
+            "id": "pixabay",
+            "reason": "未配置 pixabay API Key"
+          }
+        ],
+        "status": "no-tools",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "Unsplash/Pexels/Flickr/Pixabay均未配置Key",
+        "statusLabel": "没有可用工具",
+        "isGap": false
+      },
+      {
+        "id": "self_hosted",
+        "label": "自建聚合搜索",
+        "applicable": true,
+        "applicableReason": "自建聚合搜索可补充通用来源",
+        "hasTools": false,
+        "providers": [],
+        "unavailable": [
+          {
+            "id": "searx-web",
+            "reason": "未配置 SearXNG 实例地址"
+          },
+          {
+            "id": "searx",
+            "reason": "未配置 SearXNG 实例地址"
+          }
+        ],
+        "status": "no-tools",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "SearXNG未配置实例地址",
+        "statusLabel": "没有可用工具",
+        "isGap": false
+      }
+    ],
+    "gaps": [],
+    "providers": [
+      {
+        "id": "pixiv",
+        "name": "Pixiv(站点定向)",
+        "mode": "image",
+        "category": "image_community",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "danbooru",
+        "name": "Danbooru(站点定向)",
+        "mode": "image",
+        "category": "image_community",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing_all",
+        "name": "Bing 全量(未过滤)",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 3,
+        "ok": 3,
+        "failed": 0,
+        "rawResults": 21,
+        "newCandidates": 19,
+        "duplicates": 2,
+        "errors": []
+      },
+      {
+        "id": "so360",
+        "name": "360 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 10,
+        "newCandidates": 10,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "duckduckgo",
+        "name": "DuckDuckGo 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "artstation",
+        "name": "ArtStation",
+        "mode": "image",
+        "category": "image_community",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 10,
+        "newCandidates": 10,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing-web",
+        "name": "Bing 网页",
+        "mode": "web",
+        "category": "web_general",
+        "queries": 3,
+        "ok": 3,
+        "failed": 0,
+        "rawResults": 29,
+        "newCandidates": 29,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing-cn-web",
+        "name": "Bing 中国站网页",
+        "mode": "web",
+        "category": "web_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing",
+        "name": "Bing 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 3,
+        "newCandidates": 3,
+        "duplicates": 0,
+        "errors": []
+      }
+    ],
+    "domains": [
+      {
+        "domain": "www.artstation.com",
+        "candidates": 10,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 10,
+        "engines": [
+          "artstation"
+        ]
+      },
+      {
+        "domain": "i0.hdslb.com",
+        "candidates": 6,
+        "accepted": 0,
+        "pending": 6,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "zhidao.baidu.com",
+        "candidates": 6,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 6,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "bobopic.com",
+        "candidates": 3,
+        "accepted": 0,
+        "pending": 3,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.duitang.com",
+        "candidates": 3,
+        "accepted": 0,
+        "pending": 3,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.jjwxc.net",
+        "candidates": 3,
+        "accepted": 0,
+        "pending": 3,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "mikagogo.com",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 2,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "bizhi.cheetahfun.com",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 2,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.zhihu.com",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "bbs.csdn.net",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 2,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "wandering-witch.fandom.com",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 2,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "wap.jjwxc.com",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 2,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.moehui.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "c-ssl.dtstatic.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "i2.hdslb.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "pics2.baidu.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "en.wikipedia.org",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "hero.fandom.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.tiktok.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "myanimelist.net",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "baike.baidu.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "tvtropes.org",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "starlight-night.fandom.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.elainaofficial.top",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.proof-toy.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "stvitaljrvics.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.gamer.ne.jp",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "doujinevent.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "charactrend.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "neoapo.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "sumapo.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "fnex.hatenablog.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "hobby.watch.impress.co.jp",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "nanjchannel.jp",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "landcareaustralia.org.au",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "www.qianxingtu.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "t.me",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.tianyabooks.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "chuangshi.qq.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "weread.qq.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      }
+    ],
+    "budget": {
+      "searches": 16,
+      "maxSearches": 16,
+      "rounds": 4,
+      "maxRounds": 4,
+      "tokens": 60483,
+      "tokenBudget": 80000
+    },
+    "guardRounds": 0,
+    "budgetLimited": [
+      "image_community",
+      "web_general"
+    ],
+    "searchedDirectionIds": [
+      "image_general",
+      "web_general",
+      "image_community"
+    ],
+    "unsearchedDirectionIds": []
+  },
+  "usage": {
+    "calls": 5,
+    "apiCalls": 4,
+    "cachedCalls": 1,
+    "promptTokens": 58015,
+    "completionTokens": 2468,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 7092,
+        "completionTokens": 602
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0
+      },
+      {
+        "stage": "refine",
+        "calls": 3,
+        "apiCalls": 3,
+        "promptTokens": 50923,
+        "completionTokens": 1866
+      }
+    ]
+  },
+  "assets": {
+    "total": 0,
+    "counts": {
+      "total": 0,
+      "passed": 0,
+      "review": 0,
+      "filtered": 0
+    }
+  },
+  "downloads": [],
+  "activities": {
+    "task:created": 1,
+    "task:stage": 14,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 4,
+    "ai:response": 4,
+    "ai:action": 4,
+    "ai:decision": 14,
+    "search:start": 16,
+    "search:end": 16,
+    "ai:search": 12,
+    "ai:coverage": 13,
+    "ai:tool": 3,
+    "ai:inspect:start": 4,
+    "ai:inspect": 4,
+    "source:candidate": 71,
+    "ai:finish": 1,
+    "source:discovered": 1,
+    "task:completed": 1
+  },
+  "errors": [],
+  "prompt": "伊蕾娜 魔女之旅 动漫 插画 同人图 官图 绘画作品",
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:伊蕾娜（魔女之旅）",
+    "runId": "run_016dc539-973",
+    "errorMessage": "有 48 个候选证据不足,已进入待人工复核;没有来源通过准入审查,未启动爬虫"
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 0
+  },
+  "runs": 1,
+  "aiSteps": 8,
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "searches": [
+        "伊蕾娜 魔女之旅 插画 pixiv",
+        "elaina majo no tabitabi illustration",
+        "伊蕾娜 魔女之旅 插画",
+        "elaina witch illustration",
+        "魔女之旅 伊蕾娜 官方 插画",
+        "elaina majo no tabitabi official art"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "inspect",
+      "searches": []
+    },
+    {
+      "round": 3,
+      "action": "search",
+      "searches": [
+        "エレイナ 魔女の旅々 イラスト",
+        "elaina_(majo_no_tabitabi)",
+        "エレイナ 魔女の旅々 イラスト",
+        "elaina majo no tabitabi fanart",
+        "魔女の旅々 エレイナ 公式 イラスト",
+        "elaina majo no tabitabi wiki gallery"
+      ]
+    },
+    {
+      "round": 4,
+      "action": "finish",
+      "searches": []
+    }
+  ],
+  "assetSamples": [],
+  "logsTail": "ImageHunter v3.4.1 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n"
+}

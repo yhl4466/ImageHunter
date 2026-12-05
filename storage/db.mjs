@@ -279,6 +279,16 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_activities_run ON task_activities(run_id, id)')
     },
   },
+  {
+    version: 8,
+    up(db) {
+      // 3.4.1:逐候选保存 AI 原始决策 / 本地决策 / 最终状态 / 决策链
+      db.exec('ALTER TABLE discoveries ADD COLUMN ai_decision TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN local_decision TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN final_status TEXT')
+      db.exec('ALTER TABLE discoveries ADD COLUMN decision_trace TEXT')
+    },
+  },
 ]
 
 export function currentVersion(db) {

@@ -11,8 +11,8 @@ export class DiscoveryStore {
     const e = entry || {}
     const id = e.id || 'disc_' + crypto.randomUUID().slice(0, 12)
     this.db.prepare(
-      'INSERT INTO discoveries (id, task_id, prompt, domain, url, kind, score, reason, created_at, engine, query, rank, title, snippet, status, relevance, image_url, image_meta, evidence, inspected) ' +
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO discoveries (id, task_id, prompt, domain, url, kind, score, reason, created_at, engine, query, rank, title, snippet, status, relevance, image_url, image_meta, evidence, inspected, ai_decision, local_decision, final_status, decision_trace) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
       id, e.taskId || null, e.prompt || null, String(e.domain || ''),
       e.url || null, e.kind || 'search', Number(e.score || 0),
@@ -23,7 +23,9 @@ export class DiscoveryStore {
       e.imageUrl || null,
       e.imageMeta ? JSON.stringify(e.imageMeta).slice(0, 8000) : null,
       e.evidence ? JSON.stringify(e.evidence).slice(0, 12000) : null,
-      e.inspected ? JSON.stringify(e.inspected).slice(0, 12000) : null
+      e.inspected ? JSON.stringify(e.inspected).slice(0, 12000) : null,
+      e.aiDecision || null, e.localDecision || null, e.finalStatus || null,
+      e.decisionTrace ? JSON.stringify(e.decisionTrace).slice(0, 16000) : null
     )
     return id
   }
@@ -39,6 +41,10 @@ export class DiscoveryStore {
       imageMeta: parseJson(r.image_meta, null),
       evidence: parseJson(r.evidence, null),
       inspected: parseJson(r.inspected, null),
+      aiDecision: r.ai_decision || null,
+      localDecision: r.local_decision || null,
+      finalStatus: r.final_status || null,
+      decisionTrace: parseJson(r.decision_trace, null),
     }))
   }
 

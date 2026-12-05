@@ -1,0 +1,2267 @@
+{
+  "startedAt": "2026-12-05T13:40:38.664Z",
+  "taskId": "task_15b8bc85-9ed",
+  "createMs": 128,
+  "stages": [
+    {
+      "at": "2026-12-05T13:40:39.694Z",
+      "stage": "agent-planning",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:40:42.830Z",
+      "stage": "search",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:41:10.909Z",
+      "stage": "inspect",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:41:24.160Z",
+      "stage": "crawl",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:41:25.781Z",
+      "stage": "extract",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:41:29.405Z",
+      "stage": "download",
+      "status": "RUNNING"
+    },
+    {
+      "at": "2026-12-05T13:41:32.508Z",
+      "stage": "done",
+      "status": "COMPLETED"
+    }
+  ],
+  "status": "COMPLETED",
+  "stage": "done",
+  "agent": {
+    "enabled": true,
+    "requested": true,
+    "reason": "ready",
+    "provider": {
+      "id": "ai_a4275fac-9e3",
+      "name": "deepseek",
+      "kind": "cloud",
+      "model": "deepseek-chat"
+    },
+    "runId": "run_cfb5ecdc-6b6",
+    "status": "done",
+    "fallback": false,
+    "fallbackReason": null,
+    "outcome": "done",
+    "rounds": 3,
+    "searches": 16,
+    "inspects": 2,
+    "usage": {
+      "promptTokens": 36902,
+      "completionTokens": 2228,
+      "totalTokens": 39130,
+      "calls": 3,
+      "cachedCalls": 0
+    },
+    "summary": "找到9张主体明确匹配的伊蕾娜插画/壁纸候选(多为Pixiv合集与壁纸站),另有6条待验证。中文网页首轮被emoji污染,垂直社区Pixiv/Danbooru工具零结果,主要依赖360/Bing图片索引。",
+    "limitations": [
+      "Pixiv/Danbooru/ArtStation 垂直工具均返回0结果,未能获取原始创作者页面",
+      "多数候选为图片直链或聚合站,缺少可靠原始来源页",
+      "官方插画来源未成功定位,日文网页仅4条且未验证",
+      "搜索预算耗尽,日文图片查询未执行"
+    ],
+    "mode": "ai",
+    "error": null,
+    "elapsedMs": 44107,
+    "accepted": 2,
+    "pending": 35,
+    "rejected": 13,
+    "candidates": 50,
+    "budgetStopped": "maxSearches",
+    "searchFailures": 0,
+    "inspectFailures": 0,
+    "promptVersion": "search-agent/3.4.1",
+    "promptHash": "4d0967eb2900f3ed",
+    "funnel": {
+      "rawResults": 54,
+      "duplicateResults": 4,
+      "candidates": 50,
+      "aiAccepted": 9,
+      "aiPending": 6,
+      "aiRejected": 13,
+      "aiUnmentioned": 22,
+      "aiForced": 0,
+      "localAccepted": 2,
+      "localPending": 35,
+      "localRejected": 13,
+      "localDowngraded": 7,
+      "localPromoted": 0,
+      "finalSeeds": 2,
+      "crawledSources": null
+    },
+    "coverage": {
+      "generatedAt": "2026-12-05T13:41:23.373Z",
+      "totals": {
+        "planned": 9,
+        "applicable": 7,
+        "searched": 3,
+        "partial": 0,
+        "unsearched": 0,
+        "noTools": 2,
+        "failed": 0,
+        "budgetExhausted": 2,
+        "notApplicable": 2,
+        "providersAvailable": 9,
+        "queries": 16
+      },
+      "coverageRate": 0.429,
+      "directions": [
+        {
+          "id": "web_general",
+          "label": "通用网页搜索",
+          "applicable": true,
+          "applicableReason": "所有需求都需要网页来源发现",
+          "hasTools": true,
+          "providers": [
+            "bing-web",
+            "ddg-web"
+          ],
+          "unavailable": [],
+          "status": "searched",
+          "queries": [
+            {
+              "query": "魔女之旅 伊蕾娜 官方 插画",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:40:42.066Z"
+            },
+            {
+              "query": "魔女之旅 伊蕾娜 官方 插画",
+              "engine": "bing-cn-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:40:42.086Z"
+            },
+            {
+              "query": "魔女の旅々 イレイナ 公式 イラスト",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 1,
+              "at": "2026-12-05T13:40:45.135Z"
+            },
+            {
+              "query": "魔女の旅々 イレイナ 公式 イラスト",
+              "engine": "ddg-web",
+              "mode": "web",
+              "round": 2,
+              "at": "2026-12-05T13:40:56.313Z"
+            },
+            {
+              "query": "Wandering Witch Elaina official illustration",
+              "engine": "bing-web",
+              "mode": "web",
+              "round": 2,
+              "at": "2026-12-05T13:40:59.378Z"
+            }
+          ],
+          "providersUsed": [
+            "bing-web",
+            "bing-cn-web",
+            "ddg-web"
+          ],
+          "searchStarts": 6,
+          "searchOk": 6,
+          "searchFailed": 0,
+          "rawResults": 14,
+          "newCandidates": 14,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 10,
+          "zeroResultSearches": 4,
+          "errors": [],
+          "reason": "首轮中文网页查询被 emoji 结果污染,需改用日文/英文精确查询官方插画",
+          "plannedQueries": [
+            "魔女の旅々 イレイナ 公式 イラスト",
+            "Wandering Witch Elaina official illustration"
+          ],
+          "statusLabel": "已搜索",
+          "isGap": false
+        },
+        {
+          "id": "image_general",
+          "label": "通用图片搜索",
+          "applicable": true,
+          "applicableReason": "图片搜索是主要候选来源",
+          "hasTools": true,
+          "providers": [
+            "bing",
+            "bing_all",
+            "duckduckgo"
+          ],
+          "unavailable": [],
+          "status": "searched",
+          "queries": [
+            {
+              "query": "伊蕾娜 魔女之旅 插画",
+              "engine": "bing",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:49.479Z"
+            },
+            {
+              "query": "伊蕾娜 魔女之旅 插画",
+              "engine": "so360",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:49.486Z"
+            },
+            {
+              "query": "Elaina Wandering Witch illustration",
+              "engine": "bing_all",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:51.002Z"
+            },
+            {
+              "query": "Elaina Wandering Witch illustration",
+              "engine": "duckduckgo",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:51.014Z"
+            },
+            {
+              "query": "Elaina Wandering Witch anime illustration",
+              "engine": "bing_all",
+              "mode": "image",
+              "round": 2,
+              "at": "2026-12-05T13:41:02.808Z"
+            },
+            {
+              "query": "Elaina Wandering Witch anime illustration",
+              "engine": "duckduckgo",
+              "mode": "image",
+              "round": 2,
+              "at": "2026-12-05T13:41:02.818Z"
+            }
+          ],
+          "providersUsed": [
+            "bing",
+            "so360",
+            "bing_all",
+            "duckduckgo"
+          ],
+          "searchStarts": 6,
+          "searchOk": 6,
+          "searchFailed": 0,
+          "rawResults": 40,
+          "newCandidates": 36,
+          "duplicates": 4,
+          "inspects": 2,
+          "accepted": 2,
+          "rejected": 3,
+          "zeroResultSearches": 2,
+          "errors": [],
+          "reason": "补充英文与日文图源,获取带来源页的插画",
+          "plannedQueries": [
+            "Elaina Wandering Witch anime illustration",
+            "イレイナ 魔女の旅々 イラスト"
+          ],
+          "statusLabel": "已搜索",
+          "isGap": false
+        },
+        {
+          "id": "image_community",
+          "label": "插画/创作社区",
+          "applicable": true,
+          "applicableReason": "插画/动漫类需求适合创作社区",
+          "hasTools": true,
+          "providers": [
+            "pixiv",
+            "danbooru",
+            "artstation"
+          ],
+          "unavailable": [],
+          "status": "searched",
+          "queries": [
+            {
+              "query": "イレイナ 魔女の旅々 pixiv",
+              "engine": "pixiv",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:46.554Z"
+            },
+            {
+              "query": "elaina majo no tabitabi",
+              "engine": "danbooru",
+              "mode": "image",
+              "round": 1,
+              "at": "2026-12-05T13:40:49.116Z"
+            },
+            {
+              "query": "elaina_(majo_no_tabitabi)",
+              "engine": "danbooru",
+              "mode": "image",
+              "round": 2,
+              "at": "2026-12-05T13:41:01.189Z"
+            },
+            {
+              "query": "elaina pixiv",
+              "engine": "pixiv",
+              "mode": "image",
+              "round": 2,
+              "at": "2026-12-05T13:41:02.390Z"
+            }
+          ],
+          "providersUsed": [
+            "pixiv",
+            "danbooru"
+          ],
+          "searchStarts": 4,
+          "searchOk": 4,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 4,
+          "errors": [],
+          "reason": "Pixiv/Danbooru 首轮零结果,改用英文标签与站点限定重试",
+          "plannedQueries": [
+            "elaina pixiv",
+            "elaina_(majo_no_tabitabi) danbooru",
+            "Elaina Wandering Witch ArtStation"
+          ],
+          "statusLabel": "已搜索",
+          "isGap": false
+        },
+        {
+          "id": "open_archive",
+          "label": "开放授权/馆藏",
+          "applicable": false,
+          "applicableReason": "插画类需求,开放馆藏优先级低",
+          "hasTools": true,
+          "providers": [
+            "wikimedia",
+            "openverse",
+            "artic",
+            "cleveland",
+            "nasa",
+            "loc"
+          ],
+          "unavailable": [],
+          "status": "not-applicable",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "动漫同人插画不属于公共馆藏或开放授权库范围",
+          "statusLabel": "不适用",
+          "isGap": false
+        },
+        {
+          "id": "stock_api",
+          "label": "授权图库 API",
+          "applicable": false,
+          "applicableReason": "非照片类需求,授权图库优先级低",
+          "hasTools": false,
+          "providers": [],
+          "unavailable": [
+            {
+              "id": "unsplash",
+              "reason": "未配置 unsplash API Key"
+            },
+            {
+              "id": "pexels",
+              "reason": "未配置 pexels API Key"
+            },
+            {
+              "id": "flickr",
+              "reason": "未配置 flickr API Key"
+            },
+            {
+              "id": "pixabay",
+              "reason": "未配置 pixabay API Key"
+            }
+          ],
+          "status": "not-applicable",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "非照片类需求,授权图库优先级低",
+          "statusLabel": "不适用",
+          "isGap": false
+        },
+        {
+          "id": "self_hosted",
+          "label": "自建聚合搜索",
+          "applicable": true,
+          "applicableReason": "自建聚合搜索可补充通用来源",
+          "hasTools": false,
+          "providers": [],
+          "unavailable": [
+            {
+              "id": "searx-web",
+              "reason": "未配置 SearXNG 实例地址"
+            },
+            {
+              "id": "searx",
+              "reason": "未配置 SearXNG 实例地址"
+            }
+          ],
+          "status": "no-tools",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "SearXNG 未配置实例地址",
+          "statusLabel": "没有可用工具",
+          "isGap": false
+        },
+        {
+          "id": "授权图库API",
+          "label": "授权图库API",
+          "applicable": true,
+          "applicableReason": "AI 覆盖计划指定",
+          "hasTools": false,
+          "providers": [],
+          "unavailable": [],
+          "status": "no-tools",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "Unsplash/Pexels/Flickr/Pixabay 均未配置Key",
+          "statusLabel": "没有可用工具",
+          "isGap": false
+        },
+        {
+          "id": "日文图片搜索",
+          "label": "日文图片搜索",
+          "applicable": true,
+          "applicableReason": "AI 覆盖计划指定",
+          "hasTools": true,
+          "providers": [],
+          "unavailable": [],
+          "status": "budget-exhausted",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "bing/so360 搜索预算耗尽,日文图源查询未执行",
+          "budgetLimited": true,
+          "statusLabel": "预算不足",
+          "isGap": false
+        },
+        {
+          "id": "官方资料深挖",
+          "label": "官方资料深挖",
+          "applicable": true,
+          "applicableReason": "AI 覆盖计划指定",
+          "hasTools": true,
+          "providers": [],
+          "unavailable": [],
+          "status": "budget-exhausted",
+          "queries": [],
+          "providersUsed": [],
+          "searchStarts": 0,
+          "searchOk": 0,
+          "searchFailed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "inspects": 0,
+          "accepted": 0,
+          "rejected": 0,
+          "zeroResultSearches": 0,
+          "errors": [],
+          "reason": "预算耗尽,未能进一步验证官方插画来源",
+          "budgetLimited": true,
+          "statusLabel": "预算不足",
+          "isGap": false
+        }
+      ],
+      "gaps": [],
+      "providers": [
+        {
+          "id": "bing-web",
+          "name": "Bing 网页",
+          "mode": "web",
+          "category": "web_general",
+          "queries": 4,
+          "ok": 4,
+          "failed": 0,
+          "rawResults": 14,
+          "newCandidates": 14,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing-cn-web",
+          "name": "Bing 中国站网页",
+          "mode": "web",
+          "category": "web_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "pixiv",
+          "name": "Pixiv(站点定向)",
+          "mode": "image",
+          "category": "image_community",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "danbooru",
+          "name": "Danbooru(站点定向)",
+          "mode": "image",
+          "category": "image_community",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing",
+          "name": "Bing 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 10,
+          "newCandidates": 8,
+          "duplicates": 2,
+          "errors": []
+        },
+        {
+          "id": "so360",
+          "name": "360 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 10,
+          "newCandidates": 10,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "bing_all",
+          "name": "Bing 全量(未过滤)",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 20,
+          "newCandidates": 18,
+          "duplicates": 2,
+          "errors": []
+        },
+        {
+          "id": "duckduckgo",
+          "name": "DuckDuckGo 图片",
+          "mode": "image",
+          "category": "image_general",
+          "queries": 2,
+          "ok": 2,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        },
+        {
+          "id": "ddg-web",
+          "name": "DuckDuckGo 网页",
+          "mode": "web",
+          "category": "web_general",
+          "queries": 1,
+          "ok": 1,
+          "failed": 0,
+          "rawResults": 0,
+          "newCandidates": 0,
+          "duplicates": 0,
+          "errors": []
+        }
+      ],
+      "domains": [
+        {
+          "domain": "i0.hdslb.com",
+          "candidates": 6,
+          "accepted": 0,
+          "pending": 6,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "bbs.scol.com.cn",
+          "candidates": 4,
+          "accepted": 0,
+          "pending": 4,
+          "rejected": 0,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "haowallpaper.com",
+          "candidates": 3,
+          "accepted": 2,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "otakumode.com",
+          "candidates": 3,
+          "accepted": 0,
+          "pending": 3,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "emojipedia.org",
+          "candidates": 2,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 2,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "emojiterra.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "en.wikipedia.org",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "emojiguide.org",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "emojigraph.org",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.bestemojis.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "getmoji.app",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "knowyouremoji.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.emojiall.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing-web"
+          ]
+        },
+        {
+          "domain": "www.moehui.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "c-ssl.dtstatic.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "i2.hdslb.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "pics2.baidu.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "so360"
+          ]
+        },
+        {
+          "domain": "bizhi.cheetahfun.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "detail.1688.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "news.gao7.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 0,
+          "rejected": 1,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "www.bilibili.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "www.douyin.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing"
+          ]
+        },
+        {
+          "domain": "www.hlj.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.moemart.net",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "hobby-genki.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "pixivbox.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "wandering-witch.fandom.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "englishlightnovels.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "theposterdb.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "fanart.tv",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.japannihon.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.anime-planet.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.animecharactersdatabase.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "anitrendz.net",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "wegotthiscovered.com",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "animeuknews.net",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        },
+        {
+          "domain": "www.bulle-shojo.fr",
+          "candidates": 1,
+          "accepted": 0,
+          "pending": 1,
+          "rejected": 0,
+          "engines": [
+            "bing_all"
+          ]
+        }
+      ],
+      "budget": {
+        "searches": 16,
+        "maxSearches": 16,
+        "rounds": 3,
+        "maxRounds": 4,
+        "tokens": 39130,
+        "tokenBudget": 80000
+      },
+      "guardRounds": 0,
+      "budgetLimited": [
+        "日文图片搜索",
+        "官方资料深挖"
+      ],
+      "searchedDirectionIds": [
+        "web_general",
+        "image_general",
+        "image_community"
+      ],
+      "unsearchedDirectionIds": []
+    },
+    "coverageSummary": {
+      "totals": {
+        "planned": 9,
+        "applicable": 7,
+        "searched": 3,
+        "partial": 0,
+        "unsearched": 0,
+        "noTools": 2,
+        "failed": 0,
+        "budgetExhausted": 2,
+        "notApplicable": 2,
+        "providersAvailable": 9,
+        "queries": 16
+      },
+      "coverageRate": 0.429,
+      "gaps": []
+    }
+  },
+  "discovery": {
+    "counts": {
+      "accept": 2,
+      "pending": 35,
+      "reject": 13
+    },
+    "funnel": {
+      "candidates": 50,
+      "accepted": 2,
+      "pending": 35,
+      "rejected": 13,
+      "rateLimited": 0,
+      "restricted": 0,
+      "unreachable": 0,
+      "seeds": 2,
+      "pagesFetched": 4,
+      "imagesStored": 67
+    },
+    "failure": null
+  },
+  "funnel": {
+    "rawResults": 54,
+    "duplicateResults": 4,
+    "candidates": 50,
+    "aiAccepted": 9,
+    "aiPending": 6,
+    "aiRejected": 13,
+    "aiUnmentioned": 22,
+    "aiForced": 0,
+    "localAccepted": 2,
+    "localPending": 35,
+    "localRejected": 13,
+    "localDowngraded": 7,
+    "localPromoted": 0,
+    "finalSeeds": 2,
+    "crawledSources": null
+  },
+  "coverage": {
+    "generatedAt": "2026-12-05T13:41:23.373Z",
+    "totals": {
+      "planned": 9,
+      "applicable": 7,
+      "searched": 3,
+      "partial": 0,
+      "unsearched": 0,
+      "noTools": 2,
+      "failed": 0,
+      "budgetExhausted": 2,
+      "notApplicable": 2,
+      "providersAvailable": 9,
+      "queries": 16
+    },
+    "coverageRate": 0.429,
+    "directions": [
+      {
+        "id": "web_general",
+        "label": "通用网页搜索",
+        "applicable": true,
+        "applicableReason": "所有需求都需要网页来源发现",
+        "hasTools": true,
+        "providers": [
+          "bing-web",
+          "ddg-web"
+        ],
+        "unavailable": [],
+        "status": "searched",
+        "queries": [
+          {
+            "query": "魔女之旅 伊蕾娜 官方 插画",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:40:42.066Z"
+          },
+          {
+            "query": "魔女之旅 伊蕾娜 官方 插画",
+            "engine": "bing-cn-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:40:42.086Z"
+          },
+          {
+            "query": "魔女の旅々 イレイナ 公式 イラスト",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 1,
+            "at": "2026-12-05T13:40:45.135Z"
+          },
+          {
+            "query": "魔女の旅々 イレイナ 公式 イラスト",
+            "engine": "ddg-web",
+            "mode": "web",
+            "round": 2,
+            "at": "2026-12-05T13:40:56.313Z"
+          },
+          {
+            "query": "Wandering Witch Elaina official illustration",
+            "engine": "bing-web",
+            "mode": "web",
+            "round": 2,
+            "at": "2026-12-05T13:40:59.378Z"
+          }
+        ],
+        "providersUsed": [
+          "bing-web",
+          "bing-cn-web",
+          "ddg-web"
+        ],
+        "searchStarts": 6,
+        "searchOk": 6,
+        "searchFailed": 0,
+        "rawResults": 14,
+        "newCandidates": 14,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 10,
+        "zeroResultSearches": 4,
+        "errors": [],
+        "reason": "首轮中文网页查询被 emoji 结果污染,需改用日文/英文精确查询官方插画",
+        "plannedQueries": [
+          "魔女の旅々 イレイナ 公式 イラスト",
+          "Wandering Witch Elaina official illustration"
+        ],
+        "statusLabel": "已搜索",
+        "isGap": false
+      },
+      {
+        "id": "image_general",
+        "label": "通用图片搜索",
+        "applicable": true,
+        "applicableReason": "图片搜索是主要候选来源",
+        "hasTools": true,
+        "providers": [
+          "bing",
+          "bing_all",
+          "duckduckgo"
+        ],
+        "unavailable": [],
+        "status": "searched",
+        "queries": [
+          {
+            "query": "伊蕾娜 魔女之旅 插画",
+            "engine": "bing",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:49.479Z"
+          },
+          {
+            "query": "伊蕾娜 魔女之旅 插画",
+            "engine": "so360",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:49.486Z"
+          },
+          {
+            "query": "Elaina Wandering Witch illustration",
+            "engine": "bing_all",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:51.002Z"
+          },
+          {
+            "query": "Elaina Wandering Witch illustration",
+            "engine": "duckduckgo",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:51.014Z"
+          },
+          {
+            "query": "Elaina Wandering Witch anime illustration",
+            "engine": "bing_all",
+            "mode": "image",
+            "round": 2,
+            "at": "2026-12-05T13:41:02.808Z"
+          },
+          {
+            "query": "Elaina Wandering Witch anime illustration",
+            "engine": "duckduckgo",
+            "mode": "image",
+            "round": 2,
+            "at": "2026-12-05T13:41:02.818Z"
+          }
+        ],
+        "providersUsed": [
+          "bing",
+          "so360",
+          "bing_all",
+          "duckduckgo"
+        ],
+        "searchStarts": 6,
+        "searchOk": 6,
+        "searchFailed": 0,
+        "rawResults": 40,
+        "newCandidates": 36,
+        "duplicates": 4,
+        "inspects": 2,
+        "accepted": 2,
+        "rejected": 3,
+        "zeroResultSearches": 2,
+        "errors": [],
+        "reason": "补充英文与日文图源,获取带来源页的插画",
+        "plannedQueries": [
+          "Elaina Wandering Witch anime illustration",
+          "イレイナ 魔女の旅々 イラスト"
+        ],
+        "statusLabel": "已搜索",
+        "isGap": false
+      },
+      {
+        "id": "image_community",
+        "label": "插画/创作社区",
+        "applicable": true,
+        "applicableReason": "插画/动漫类需求适合创作社区",
+        "hasTools": true,
+        "providers": [
+          "pixiv",
+          "danbooru",
+          "artstation"
+        ],
+        "unavailable": [],
+        "status": "searched",
+        "queries": [
+          {
+            "query": "イレイナ 魔女の旅々 pixiv",
+            "engine": "pixiv",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:46.554Z"
+          },
+          {
+            "query": "elaina majo no tabitabi",
+            "engine": "danbooru",
+            "mode": "image",
+            "round": 1,
+            "at": "2026-12-05T13:40:49.116Z"
+          },
+          {
+            "query": "elaina_(majo_no_tabitabi)",
+            "engine": "danbooru",
+            "mode": "image",
+            "round": 2,
+            "at": "2026-12-05T13:41:01.189Z"
+          },
+          {
+            "query": "elaina pixiv",
+            "engine": "pixiv",
+            "mode": "image",
+            "round": 2,
+            "at": "2026-12-05T13:41:02.390Z"
+          }
+        ],
+        "providersUsed": [
+          "pixiv",
+          "danbooru"
+        ],
+        "searchStarts": 4,
+        "searchOk": 4,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 4,
+        "errors": [],
+        "reason": "Pixiv/Danbooru 首轮零结果,改用英文标签与站点限定重试",
+        "plannedQueries": [
+          "elaina pixiv",
+          "elaina_(majo_no_tabitabi) danbooru",
+          "Elaina Wandering Witch ArtStation"
+        ],
+        "statusLabel": "已搜索",
+        "isGap": false
+      },
+      {
+        "id": "open_archive",
+        "label": "开放授权/馆藏",
+        "applicable": false,
+        "applicableReason": "插画类需求,开放馆藏优先级低",
+        "hasTools": true,
+        "providers": [
+          "wikimedia",
+          "openverse",
+          "artic",
+          "cleveland",
+          "nasa",
+          "loc"
+        ],
+        "unavailable": [],
+        "status": "not-applicable",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "动漫同人插画不属于公共馆藏或开放授权库范围",
+        "statusLabel": "不适用",
+        "isGap": false
+      },
+      {
+        "id": "stock_api",
+        "label": "授权图库 API",
+        "applicable": false,
+        "applicableReason": "非照片类需求,授权图库优先级低",
+        "hasTools": false,
+        "providers": [],
+        "unavailable": [
+          {
+            "id": "unsplash",
+            "reason": "未配置 unsplash API Key"
+          },
+          {
+            "id": "pexels",
+            "reason": "未配置 pexels API Key"
+          },
+          {
+            "id": "flickr",
+            "reason": "未配置 flickr API Key"
+          },
+          {
+            "id": "pixabay",
+            "reason": "未配置 pixabay API Key"
+          }
+        ],
+        "status": "not-applicable",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "非照片类需求,授权图库优先级低",
+        "statusLabel": "不适用",
+        "isGap": false
+      },
+      {
+        "id": "self_hosted",
+        "label": "自建聚合搜索",
+        "applicable": true,
+        "applicableReason": "自建聚合搜索可补充通用来源",
+        "hasTools": false,
+        "providers": [],
+        "unavailable": [
+          {
+            "id": "searx-web",
+            "reason": "未配置 SearXNG 实例地址"
+          },
+          {
+            "id": "searx",
+            "reason": "未配置 SearXNG 实例地址"
+          }
+        ],
+        "status": "no-tools",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "SearXNG 未配置实例地址",
+        "statusLabel": "没有可用工具",
+        "isGap": false
+      },
+      {
+        "id": "授权图库API",
+        "label": "授权图库API",
+        "applicable": true,
+        "applicableReason": "AI 覆盖计划指定",
+        "hasTools": false,
+        "providers": [],
+        "unavailable": [],
+        "status": "no-tools",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "Unsplash/Pexels/Flickr/Pixabay 均未配置Key",
+        "statusLabel": "没有可用工具",
+        "isGap": false
+      },
+      {
+        "id": "日文图片搜索",
+        "label": "日文图片搜索",
+        "applicable": true,
+        "applicableReason": "AI 覆盖计划指定",
+        "hasTools": true,
+        "providers": [],
+        "unavailable": [],
+        "status": "budget-exhausted",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "bing/so360 搜索预算耗尽,日文图源查询未执行",
+        "budgetLimited": true,
+        "statusLabel": "预算不足",
+        "isGap": false
+      },
+      {
+        "id": "官方资料深挖",
+        "label": "官方资料深挖",
+        "applicable": true,
+        "applicableReason": "AI 覆盖计划指定",
+        "hasTools": true,
+        "providers": [],
+        "unavailable": [],
+        "status": "budget-exhausted",
+        "queries": [],
+        "providersUsed": [],
+        "searchStarts": 0,
+        "searchOk": 0,
+        "searchFailed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "inspects": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "zeroResultSearches": 0,
+        "errors": [],
+        "reason": "预算耗尽,未能进一步验证官方插画来源",
+        "budgetLimited": true,
+        "statusLabel": "预算不足",
+        "isGap": false
+      }
+    ],
+    "gaps": [],
+    "providers": [
+      {
+        "id": "bing-web",
+        "name": "Bing 网页",
+        "mode": "web",
+        "category": "web_general",
+        "queries": 4,
+        "ok": 4,
+        "failed": 0,
+        "rawResults": 14,
+        "newCandidates": 14,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing-cn-web",
+        "name": "Bing 中国站网页",
+        "mode": "web",
+        "category": "web_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "pixiv",
+        "name": "Pixiv(站点定向)",
+        "mode": "image",
+        "category": "image_community",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "danbooru",
+        "name": "Danbooru(站点定向)",
+        "mode": "image",
+        "category": "image_community",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing",
+        "name": "Bing 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 10,
+        "newCandidates": 8,
+        "duplicates": 2,
+        "errors": []
+      },
+      {
+        "id": "so360",
+        "name": "360 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 10,
+        "newCandidates": 10,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "bing_all",
+        "name": "Bing 全量(未过滤)",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 20,
+        "newCandidates": 18,
+        "duplicates": 2,
+        "errors": []
+      },
+      {
+        "id": "duckduckgo",
+        "name": "DuckDuckGo 图片",
+        "mode": "image",
+        "category": "image_general",
+        "queries": 2,
+        "ok": 2,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      },
+      {
+        "id": "ddg-web",
+        "name": "DuckDuckGo 网页",
+        "mode": "web",
+        "category": "web_general",
+        "queries": 1,
+        "ok": 1,
+        "failed": 0,
+        "rawResults": 0,
+        "newCandidates": 0,
+        "duplicates": 0,
+        "errors": []
+      }
+    ],
+    "domains": [
+      {
+        "domain": "i0.hdslb.com",
+        "candidates": 6,
+        "accepted": 0,
+        "pending": 6,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "bbs.scol.com.cn",
+        "candidates": 4,
+        "accepted": 0,
+        "pending": 4,
+        "rejected": 0,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "haowallpaper.com",
+        "candidates": 3,
+        "accepted": 2,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "otakumode.com",
+        "candidates": 3,
+        "accepted": 0,
+        "pending": 3,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "emojipedia.org",
+        "candidates": 2,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 2,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "emojiterra.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "en.wikipedia.org",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "emojiguide.org",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "emojigraph.org",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.bestemojis.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "getmoji.app",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "knowyouremoji.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.emojiall.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing-web"
+        ]
+      },
+      {
+        "domain": "www.moehui.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "c-ssl.dtstatic.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "i2.hdslb.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "pics2.baidu.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "so360"
+        ]
+      },
+      {
+        "domain": "bizhi.cheetahfun.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "detail.1688.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "news.gao7.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 0,
+        "rejected": 1,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "www.bilibili.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "www.douyin.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing"
+        ]
+      },
+      {
+        "domain": "www.hlj.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.moemart.net",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "hobby-genki.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "pixivbox.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "wandering-witch.fandom.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "englishlightnovels.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "theposterdb.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "fanart.tv",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.japannihon.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.anime-planet.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.animecharactersdatabase.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "anitrendz.net",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "wegotthiscovered.com",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "animeuknews.net",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      },
+      {
+        "domain": "www.bulle-shojo.fr",
+        "candidates": 1,
+        "accepted": 0,
+        "pending": 1,
+        "rejected": 0,
+        "engines": [
+          "bing_all"
+        ]
+      }
+    ],
+    "budget": {
+      "searches": 16,
+      "maxSearches": 16,
+      "rounds": 3,
+      "maxRounds": 4,
+      "tokens": 39130,
+      "tokenBudget": 80000
+    },
+    "guardRounds": 0,
+    "budgetLimited": [
+      "日文图片搜索",
+      "官方资料深挖"
+    ],
+    "searchedDirectionIds": [
+      "web_general",
+      "image_general",
+      "image_community"
+    ],
+    "unsearchedDirectionIds": []
+  },
+  "usage": {
+    "calls": 4,
+    "apiCalls": 3,
+    "cachedCalls": 1,
+    "promptTokens": 36902,
+    "completionTokens": 2228,
+    "byStage": [
+      {
+        "stage": "agent-planning",
+        "calls": 1,
+        "apiCalls": 1,
+        "promptTokens": 7082,
+        "completionTokens": 581
+      },
+      {
+        "stage": "intent",
+        "calls": 1,
+        "apiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0
+      },
+      {
+        "stage": "refine",
+        "calls": 2,
+        "apiCalls": 2,
+        "promptTokens": 29820,
+        "completionTokens": 1647
+      }
+    ]
+  },
+  "assets": {
+    "total": 67,
+    "counts": {
+      "total": 67,
+      "passed": 11,
+      "review": 56,
+      "filtered": 0
+    }
+  },
+  "downloads": [
+    {
+      "id": "b5f1b7429272aef8fa11",
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_06_file/19978726739039808.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19978728792151616",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_15b8bc85-9ed\\19978726739039808.png_eca6311cf0.webp",
+      "relevance": 0.37,
+      "width": 890,
+      "height": 469,
+      "format": "WEBP"
+    },
+    {
+      "id": "73ff0bbaf3f952608b30",
+      "imageUrl": "https://img.haowallpaper.com/pre_cache_file/2026_12_01_file/20120916605293632.png",
+      "sourcePage": "https://haowallpaper.com/homeViewLook/20120917077152832",
+      "localPath": "C:\\lzj\\DSwork\\image_hunter\\downloads\\crawl\\task_15b8bc85-9ed\\20120916605293632.png_0f1cd57d2e.webp",
+      "relevance": 0.37,
+      "width": 1100,
+      "height": 753,
+      "format": "WEBP"
+    }
+  ],
+  "activities": {
+    "task:created": 1,
+    "task:stage": 15,
+    "nl:task-created": 1,
+    "nl:intent": 1,
+    "ai:run": 1,
+    "ai:started": 1,
+    "ai:request": 3,
+    "ai:response": 3,
+    "ai:action": 3,
+    "ai:decision": 14,
+    "search:start": 16,
+    "search:end": 16,
+    "ai:search": 12,
+    "ai:coverage": 13,
+    "ai:tool": 2,
+    "ai:inspect:start": 2,
+    "ai:inspect": 2,
+    "source:candidate": 50,
+    "ai:finish": 1,
+    "source:discovered": 1,
+    "task:running": 1,
+    "crawl:page-discovered": 73,
+    "task:started": 1,
+    "image:discovered": 67,
+    "image:review": 56,
+    "crawl:page-fetched": 4,
+    "image:duplicate": 9,
+    "image:downloaded": 2,
+    "task:completed": 1
+  },
+  "errors": [],
+  "prompt": "伊蕾娜 魔女之旅 动漫 插画 同人图 官图 绘画作品",
+  "initialStage": "intent",
+  "task": {
+    "name": "智能采集:伊蕾娜（魔女之旅）",
+    "runId": "run_cfb5ecdc-6b6",
+    "errorMessage": null
+  },
+  "downloadState": {
+    "active": 0,
+    "queued": 0,
+    "downloaded": 2
+  },
+  "runs": 1,
+  "aiSteps": 6,
+  "aiActions": [
+    {
+      "round": 1,
+      "action": "search",
+      "searches": [
+        "魔女之旅 伊蕾娜 官方 插画",
+        "魔女の旅々 イレイナ 公式 イラスト",
+        "イレイナ 魔女の旅々 pixiv",
+        "elaina majo no tabitabi",
+        "伊蕾娜 魔女之旅 插画",
+        "Elaina Wandering Witch illustration"
+      ]
+    },
+    {
+      "round": 2,
+      "action": "search",
+      "searches": [
+        "魔女の旅々 イレイナ 公式 イラスト",
+        "Wandering Witch Elaina official illustration",
+        "elaina_(majo_no_tabitabi)",
+        "elaina pixiv",
+        "Elaina Wandering Witch anime illustration",
+        "イレイナ 魔女の旅々 イラスト"
+      ]
+    },
+    {
+      "round": 3,
+      "action": "finish",
+      "searches": []
+    }
+  ],
+  "assetSamples": [
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_02_file/19954973579433536.webp",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_06_file/19977617048163904.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_06_file/19977617048163904_s240q80.webp",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2025_10_21_file/17820223225384320.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2025_10_21_file/17820223225384320_s240q80.webp",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2025_10_21_file/17820223225384320_s320q80.webp",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2024_07_12_file/15180627087691072.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2024_07_12_file/15180627087691072_s240q80.webp",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_06_file/19977553381381696.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    },
+    {
+      "imageUrl": "https://img.haowallpaper.com/cache_file/2026_11_06_file/19977562746738240.png",
+      "sourcePage": "https://haowallpaper.com/forumDetails/19977684559484480",
+      "relevance": 0.333,
+      "reviewFlag": "low-confidence",
+      "filteredReason": "图片局部文本证据不足(仅有页面级/URL 文本),标记待复核",
+      "downloadStatus": "none"
+    }
+  ],
+  "logsTail": "ImageHunter v3.4.1 at http://127.0.0.1:8799\n数据库: C:\\lzj\\DSwork\\image_hunter\\data\\imagehunter.db\n下载目录: C:\\lzj\\DSwork\\image_hunter\\downloads\n引擎: bing,wikimedia,openverse,duckduckgo,artstation,so360,bing_all,searx,wallhaven,pixiv,danbooru,unsplash,pexels,flickr,pixabay,artic,cleveland,nasa,loc | 代理: http://127.0.0.1:10901\n"
+}

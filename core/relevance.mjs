@@ -23,7 +23,9 @@ const FIELD_WEIGHTS = [
   { key: 'sourceDomain', weight: 0.2 },
 ]
 
-const STRONG_FIELDS = new Set(['alt', 'caption', 'imgTitle', 'nearbyText', 'anchorText'])
+// 只有"这张图自身"的文本才算强证据;nearbyText/anchorText 会混入页面标题/导航,
+// 不能把页面级相关自动当成图片级相关。
+const STRONG_FIELDS = new Set(['alt', 'caption', 'imgTitle'])
 const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'or', 'in', 'on', 'at', 'to', 'for', 'with', 'image', 'photo', 'picture'])
 
 function fieldTexts(asset) {
@@ -33,9 +35,10 @@ function fieldTexts(asset) {
     filename = decodeURIComponent(u.pathname.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '')
   } catch { filename = '' }
   return {
-    alt: String(asset.alt || '').toLowerCase(),
+    // 同一页面大量图片共用的 alt/title 是模板文本,不是这张图的局部证据。
+    alt: asset.altShared ? '' : String(asset.alt || '').toLowerCase(),
     caption: String(asset.caption || '').toLowerCase(),
-    imgTitle: String(asset.imgTitle || asset.title || '').toLowerCase(),
+    imgTitle: asset.imgTitleShared ? '' : String(asset.imgTitle || asset.title || '').toLowerCase(),
     nearbyText: String(asset.nearbyText || '').toLowerCase(),
     anchorText: String(asset.anchorText || '').toLowerCase(),
     pageTitle: String(asset.pageTitle || '').toLowerCase(),
@@ -61,9 +64,13 @@ function cleanTerms(list) {
 /** 从 intent 构建语义分组;同义词在组内是"或" */
 export function buildRequirementGroups(intent) {
   const it = intent || {}
-  const subject = cleanTerms([it.subject, ...(it.subjectTerms || [])])
+  const rawSubject = String(it.subject || '').trim()
+  const m = /^(.+?)[（(](.+?)[)）]\s*$/.exec(rawSubject)
+  const primary = m && m[1].trim() ? m[1].trim() : rawSubject
+  const qualifier = m && m[2].trim() ? m[2].trim() : ''
+  const subject = cleanTerms([primary, rawSubject, ...(it.subjectTerms || [])])
   const subjectSet = new Set(subject)
-  const keywords = cleanTerms([...(it.keywords || []), ...(it.matchTerms || [])]).filter((t) => !subjectSet.has(t))
+  const keywords = cleanTerms([...(it.keywords || []), ...(it.matchTerms || []), qualifier]).filter((t) => !subjectSet.has(t))
   return {
     subject,
     keywords,
@@ -176,10 +183,27 @@ export function scoreAsset(asset, intent, opts) {
 
   let filteredReason = null
   let reviewFlag = null
+  // 页面/关键词命中不能替代主体命中;图片自身或局部文本没有主体时不下结论。
+  if (groups.subject.length && !subjectHit) {
+    filteredReason = '图片自身/局部文本未命中主体,不能仅凭页面主题通过'
+    reviewFlag = 'low-confidence'
+  }
+  const area = (Number(asset.width) || 0) * (Number(asset.height) || 0)
+  if (!filteredReason && asset.width && asset.height && (Number(asset.width) < 200 || Number(asset.height) < 200)) {
+    filteredReason = '图片尺寸过小(' + asset.width + '×' + asset.height + '),疑似图标/缩略图'
+    reviewFlag = 'low-confidence'
+  }
+  if (!filteredReason && area && Number(asset.pageMaxArea) > 0 && area < Number(asset.pageMaxArea) * 0.45) {
+    filteredReason = '同一页面存在更大的主图,该图疑似卡片/缩略图'
+    reviewFlag = 'low-confidence'
+  }
   // 图片局部文本(alt/图注/图片标题/附近文字/锚文本)才算"看到这张图";
   // 只有页面标题/正文命中时,即使页面整体相关,也不能断言这张图就是目标。
   const localStrong = evidence.some((e) => STRONG_FIELDS.has(e.field))
-  if (excluded.length) filteredReason = '命中排除词: ' + excluded.map((x) => x.term).slice(0, 3).join(', ')
+  if (excluded.length) {
+    filteredReason = '命中排除词: ' + excluded.map((x) => x.term).slice(0, 3).join(', ')
+    reviewFlag = null
+  } else if (filteredReason) { /* 主体缺失已标记,保留原因 */ }
   else if (!localStrong && evidence.length) {
     filteredReason = '图片局部文本证据不足(仅有页面级/URL 文本),标记待复核'
     reviewFlag = 'low-confidence'

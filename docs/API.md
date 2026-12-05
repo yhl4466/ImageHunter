@@ -194,6 +194,23 @@
 `response.action`(解析后的 Action JSON)、`toolInput`、`toolResult`、`promptTokens`、`completionTokens`、`latencyMs`、`cached`、`error`。
 `?afterStep=` 可取增量。
 
+### GET /api/nl/tasks/:id/diagnostics(3.4.1)
+
+返回任务级检索诊断。3.4.1 新增:
+
+- `coverage`:真实搜索覆盖报告
+  - `totals`:planned/applicable/searched/partial/unsearched/noTools/failed/budgetExhausted/notApplicable
+  - `coverageRate`:已搜索或部分覆盖的适用方向比例
+  - `directions[]`:每个来源方向的 applicable、status、providers、providersUsed、queries、rawResults、newCandidates、inspects、accepted、rejected、errors、reason
+  - `providers[]`:每个 Provider 的真实 queries/ok/failed/rawResults/newCandidates/errors
+  - `domains[]`:候选域名聚合
+  - `gaps[]`:适用且有工具、但尚未执行的方向
+  - `budgetLimited[]`:因预算/轮次未执行的方向
+- `aiFunnel`:AI → 本地 → 最终漏斗(rawResults、candidates、aiAccepted/aiPending/aiRejected/aiUnmentioned、localAccepted/localPending/localRejected、localPromoted/localDowngraded、finalSeeds)
+- `candidates[]`:每个候选新增 `aiDecision`、`aiReason`、`aiEvidence`、`localDecision`、`finalStatus`、`decisionTrace[]`
+
+覆盖状态只来自真实 search 工具调用;零结果记录为 `searched` 但 accepted=0;没有可用工具记录为 `no-tools`,不能算已覆盖。
+
 ### POST /api/tasks/:id/rerun-search(3.4)
 
 重新执行 AI 搜索阶段(保留任务、历史活动与已有图片),生成新的 AI Run。任务必须不在运行中。

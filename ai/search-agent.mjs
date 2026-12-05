@@ -2,13 +2,18 @@ import fs from 'node:fs'
 import crypto from 'node:crypto'
 import { normalizeUrl } from '../core/url-utils.mjs'
 import { assessEntityEvidence } from '../discovery/entity-evidence.mjs'
+import { pageContentKind } from '../discovery/page-kind.mjs'
+import {
+  createCoverage, applyCoveragePlan, applyFinishCoverage, recordSearchStart, recordSearchEnd,
+  recordInspect, recordFinalStatus, markBudgetExhausted, coverageReport, COVERAGE_STATUS,
+} from './coverage.mjs'
 
 const SYSTEM_PROMPT = fs.readFileSync(new URL('./prompts/search-agent.system.md', import.meta.url), 'utf8')
-export const PROMPT_VERSION = 'search-agent/3.4'
+export const PROMPT_VERSION = 'search-agent/3.4.1'
 export const PROMPT_HASH = crypto.createHash('sha256').update(SYSTEM_PROMPT).digest('hex').slice(0, 16)
 
 export const AGENT_DEFAULTS = {
-  maxRounds: 4, maxSearches: 16, maxInspects: 6, maxQueriesPerRound: 6,
+  maxRounds: 5, maxSearches: 24, maxInspects: 6, maxQueriesPerRound: 6,
   perSearch: 10, tokenBudget: 60000, timeoutMs: 150000, allowInspect: true,
   searchTimeoutMs: 25000, inspectTimeoutMs: 20000,
 }
@@ -72,7 +77,7 @@ export async function runSearchAgent(opts) {
   const order = []
   const queries = []
   const usage = { promptTokens: 0, completionTokens: 0, cachedCalls: 0, calls: 0 }
-  const stats = { rounds: 0, searches: 0, inspects: 0, skippedNoPage: 0, searchFailures: 0, inspectFailures: 0 }
+  const stats = { rounds: 0, searches: 0, inspects: 0, skippedNoPage: 0, searchFailures: 0, inspectFailures: 0, rawResults: 0, duplicateResults: 0 }
   const limitations = []
   let summary = ''
   let finished = false
@@ -84,6 +89,8 @@ export async function runSearchAgent(opts) {
 
   const enginesWeb = (tools.engines && tools.engines.web) || []
   const enginesImage = (tools.engines && tools.engines.image) || []
+  const catalog = tools.catalog || null
+  const coverage = createCoverage(catalog, intent)
 
   function emit(type, data) {
     const payload = Object.assign({ taskId, runId }, data || {})
@@ -170,7 +177,7 @@ export async function runSearchAgent(opts) {
         image: c.image ? { title: c.image.title, alt: c.image.alt, tags: c.image.tags, width: c.image.width, height: c.image.height, format: c.image.format } : null,
         inspected: c.inspected ? {
           ok: true, title: c.inspected.title, description: c.inspected.description,
-          textSummary: clip(c.inspected.text, 300), images: c.inspected.images, links: c.inspected.links,
+          textSummary: clip(c.inspected.mainText || c.inspected.text, 300), images: c.inspected.images, links: c.inspected.links,
           verified: !!(c.inspected.title || c.inspected.text),
         } : null,
         sources: c.sources.slice(-4),
@@ -178,9 +185,17 @@ export async function runSearchAgent(opts) {
     })
   }
 
+  function coverageBrief() {
+    const rep = coverageReport(coverage, {
+      budget: { searches: stats.searches, maxSearches: budgets.maxSearches, rounds: stats.rounds, maxRounds: budgets.maxRounds, tokens: totalTokens(), tokenBudget: budgets.tokenBudget },
+    })
+    return { totals: rep.totals, coverageRate: rep.coverageRate, gaps: rep.gaps.map((g) => ({ id: g.id, label: g.label, status: g.status })) }
+  }
+
   async function doSearch(action) {
     const list = Array.isArray(action.searches) ? action.searches.slice(0, budgets.maxQueriesPerRound) : []
     if (!list.length) return { ok: false, error: 'searches 不能为空' }
+    applyCoveragePlan(coverage, action.coveragePlan)
     stage('search', '执行搜索计划')
     const results = []
     for (const s of list) {
@@ -204,9 +219,11 @@ export async function runSearchAgent(opts) {
       const parts = await Promise.all(engines.map(async (engine) => {
         if (stats.searches >= budgets.maxSearches) {
           budgetStopped = budgetStopped || 'maxSearches'
+          // 预算跳过不是 Provider 失败,不能把已搜索方向降级为 partial。
           return { engine, ok: false, error: '搜索预算已用尽', budget: true }
         }
         stats.searches += 1
+        recordSearchStart(coverage, engine, mode, query, stats.rounds)
         const t0 = Date.now()
         emit('search:start', { taskId, runId, stage: 'search', engine, mode, query, round: stats.rounds, message: '开始搜索 [' + engine + '] ' + query })
         try {
@@ -221,6 +238,9 @@ export async function runSearchAgent(opts) {
           entry.results += items.length
           entry.newCandidates.push(...newIds)
           entry.duplicates += Math.max(0, items.length - added)
+          stats.rawResults += items.length
+          stats.duplicateResults += Math.max(0, items.length - added)
+          recordSearchEnd(coverage, engine, mode, { ok: true, rawResults: items.length, newCandidates: added, duplicates: Math.max(0, items.length - added) })
           emit('search:end', {
             taskId, runId, stage: 'search', engine, mode, query, round: stats.rounds,
             status: 'ok', ok: true, results: items.length, rawResults: items.length,
@@ -235,6 +255,7 @@ export async function runSearchAgent(opts) {
           const isTimeout = !!(err && err.code === 'TIMEOUT') || /超时|timeout|aborted/i.test(msg)
           entry.errors.push({ engine, error: msg, httpStatus, timeout: isTimeout })
           stats.searchFailures += 1
+          recordSearchEnd(coverage, engine, mode, { ok: false, error: msg, timeout: isTimeout, httpStatus })
           emit('search:error', {
             taskId, runId, stage: 'search', engine, mode, query, round: stats.rounds,
             status: 'failed', ok: false, error: msg, httpStatus, timeout: isTimeout,
@@ -258,8 +279,12 @@ export async function runSearchAgent(opts) {
         errors: entry.errors, ok: anyOk, durationMs: entry.ms, ms: entry.ms,
         message: '搜索「' + query + '」完成:' + entry.results + ' 条结果,' + entry.newCandidates.length + ' 个新候选',
       })
+      emit('ai:coverage', {
+        taskId, runId, stage: 'search', status: 'update', brief: coverageBrief(),
+        message: '覆盖更新:已搜索 ' + coverageBrief().totals.searched + ' 个方向,未搜索 ' + coverageBrief().totals.unsearched + ' 个',
+      })
     }
-    return { ok: true, searches: results, totalCandidates: candidates.size }
+    return { ok: true, searches: results, totalCandidates: candidates.size, coverage: coverageBrief() }
   }
 
   async function doInspect(action) {
@@ -274,6 +299,7 @@ export async function runSearchAgent(opts) {
       if (!c) { out.push({ id, ok: false, error: '候选 ID 不存在' }); continue }
       if (!c.pageUrl) { out.push({ id, ok: false, error: '图片直链没有来源网页,无法检查' }); continue }
       if (c.inspected) {
+        recordInspect(coverage, c, true)
         out.push({ id, ok: true, cached: true, title: c.inspected.title, description: c.inspected.description, text: clip(c.inspected.text, 600), images: c.inspected.images, links: c.inspected.links })
         continue
       }
@@ -295,8 +321,10 @@ export async function runSearchAgent(opts) {
           c.inspected = {
             ok: true,
             title: clip(r.title, 200),
+            h1: clip(r.h1, 200),
             description: clip(r.description, 300),
             text: clip(r.text, 1500),
+            mainText: clip(r.mainText || r.text, 1500),
             images: Number(r.images || 0),
             links: Number(r.links || 0),
             tags: Array.isArray(r.tags) ? r.tags.slice(0, 12) : [],
@@ -304,17 +332,19 @@ export async function runSearchAgent(opts) {
             httpStatus: r.httpStatus || r.status || 200,
             checkedAt: nowIso(),
           }
+          recordInspect(coverage, c, true)
           out.push({ id, ok: true, title: c.inspected.title, description: c.inspected.description, text: clip(c.inspected.text, 600), images: c.inspected.images, links: c.inspected.links })
           emit('ai:inspect', {
             taskId, runId, stage: 'inspect', round: stats.rounds, candidateId: id, url: c.pageUrl,
             status: 'ok', ok: true, httpStatus: c.inspected.httpStatus, title: c.inspected.title,
-            description: c.inspected.description, textSummary: clip(c.inspected.text, 500),
+            description: c.inspected.description, textSummary: clip(c.inspected.mainText || c.inspected.text, 500),
             images: c.inspected.images, links: c.inspected.links, durationMs: Date.now() - t0, ms: Date.now() - t0,
             message: '网页检查成功:' + (c.inspected.title || c.pageUrl) + ' · 图片 ' + c.inspected.images + ' · 链接 ' + c.inspected.links,
           })
         } else {
           const msg = clip((r && (r.error || '检查失败')) || '检查失败', 200)
           stats.inspectFailures += 1
+          recordInspect(coverage, c, false)
           out.push({ id, ok: false, error: msg, httpStatus: r && r.status })
           emit('ai:inspect', {
             taskId, runId, stage: 'inspect', round: stats.rounds, candidateId: id, url: c.pageUrl,
@@ -325,6 +355,7 @@ export async function runSearchAgent(opts) {
       } catch (err) {
         const msg = clip(err && err.message || err, 200)
         stats.inspectFailures += 1
+        recordInspect(coverage, c, false)
         out.push({ id, ok: false, error: msg, timeout: err && err.code === 'TIMEOUT' })
         emit('ai:inspect', {
           taskId, runId, stage: 'inspect', round: stats.rounds, candidateId: id, url: c.pageUrl,
@@ -336,8 +367,14 @@ export async function runSearchAgent(opts) {
     return { ok: true, inspected: out }
   }
 
-  function evidenceOf(c) {
-    return assessEntityEvidence(c, intent)
+  function evidenceOf(c, extraContext) {
+    const ctx = []
+    for (const q of queries) ctx.push(q.q)
+    for (const s of (c.sources || [])) ctx.push(s.query)
+    if (Array.isArray(extraContext)) ctx.push(...extraContext)
+    else if (extraContext) ctx.push(String(extraContext))
+    const uniq = Array.from(new Set(ctx.filter(Boolean).map((x) => String(x).slice(0, 300)))).slice(0, 80)
+    return assessEntityEvidence(c, intent, { extraContext: uniq })
   }
 
   /** 最终决策前,用剩余检查预算自动验证 AI 想接受的候选(检查失败/预算不足不假装验证) */
@@ -358,19 +395,40 @@ export async function runSearchAgent(opts) {
   }
 
   function describe(c, statusText, reasonText, extra) {
-    const ev = extra && extra.evidence ? extra.evidence : evidenceOf(c)
+    const ev = extra && extra.evidence ? extra.evidence : evidenceOf(c, extra && extra.context)
     return Object.assign({
       id: c.id, url: c.url, pageUrl: c.pageUrl, imageUrl: c.imageUrl, previewUrl: c.previewUrl,
       domain: c.domain, title: c.title, snippet: c.snippet, image: c.image,
       reason: clip(reasonText, 400),
       evidence: ev,
+      pageKind: c.pageKind || null,
       inspected: c.inspected ? {
-        title: c.inspected.title, description: c.inspected.description, textSummary: clip(c.inspected.text, 500),
+        title: c.inspected.title, description: c.inspected.description, textSummary: clip(c.inspected.mainText || c.inspected.text, 500),
         images: c.inspected.images, links: c.inspected.links, httpStatus: c.inspected.httpStatus,
       } : null,
       sources: c.sources.slice(0, 6),
       status: statusText,
     }, extra && extra.extra ? extra.extra : {})
+  }
+
+  function annotateDecision(c, aiDecision, aiReason, finalStatus, reasonText, ev, extra) {
+    c.aiDecision = aiDecision
+    c.aiReason = clip(aiReason || '', 400)
+    c.finalStatus = finalStatus
+    c.localDecision = finalStatus
+    c.localReason = clip(reasonText || '', 400)
+    const trace = [
+      { layer: 'ai', decision: aiDecision, reason: c.aiReason },
+      { layer: 'local', decision: finalStatus, evidence: ev.strength, verified: !!ev.verified, contradiction: ev.contradiction || null, reasons: ev.reasons },
+      { layer: 'final', status: finalStatus, reason: c.localReason },
+    ]
+    if (extra && extra.trace) trace.push(...extra.trace)
+    if (extra && extra.localConflict) c.localConflict = true
+    if (extra && extra.conflictNote) c.conflictNote = extra.conflictNote
+    if (extra && extra.localPromoted) c.localPromoted = true
+    if (extra && extra.localDowngraded) c.localDowngraded = true
+    c.decisionTrace = trace
+    recordFinalStatus(coverage, c)
   }
 
   function mapIds(list, bucket) {
@@ -379,57 +437,120 @@ export async function runSearchAgent(opts) {
       const id = String((item && item.candidateId) || '')
       const c = byId(id)
       if (!c) { limitations.push('忽略不存在的候选 ID: ' + id); continue }
-      const ev = evidenceOf(c)
+      // AI 给的 evidence 只有在页面文本真实出现时才会计入上下文;模型不能凭空造证据。
+      const ev = evidenceOf(c, item.evidence)
+      c.pageKind = pageContentKind(c)
+      const aiReason = clip((item && item.reason) || '', 400)
+      const push = (statusText, reasonText, extra) => {
+        annotateDecision(c, bucket, aiReason, statusText, reasonText, ev, extra)
+        out.push(describe(c, statusText, reasonText, {
+          evidence: ev,
+          extra: Object.assign({
+            aiDecision: bucket, aiReason, localDecision: statusText, finalStatus: statusText,
+            decisionTrace: c.decisionTrace, aiEvidence: Array.isArray(item.evidence) ? item.evidence : [],
+          }, extra || {}),
+        }))
+      }
       if (bucket === 'accepted') {
-        if (ev.strength === 'conflict') {
-          out.push(describe(c, 'reject', '本地复核拒绝:' + ev.reasons.join('; '), { evidence: ev }))
-          continue
-        }
-        if (ev.strength !== 'strong') {
-          out.push(describe(c, 'pending', '本地复核:证据不足,转待验证(' + ev.reasons.join('; ') + ')', { evidence: ev }))
-          continue
-        }
-        if (c.kind === 'image-direct') {
-          out.push(describe(c, 'pending', '只有图片直链,缺少来源网页,无法作为爬虫来源', { evidence: ev }))
-          continue
-        }
-        out.push(describe(c, 'accept', item.reason || ('主体证据:' + ev.reasons.join('; ')), { evidence: ev }))
+        if (ev.strength === 'conflict') { push('reject', '本地复核拒绝:' + ev.reasons.join('; '), { localConflict: true }); continue }
+        if (ev.strength !== 'strong') { push('pending', '本地复核:证据不足,转待验证(' + ev.reasons.join('; ') + ')', { localDowngraded: true }); continue }
+        if (c.kind === 'image-direct') { push('pending', '只有图片直链,缺少来源网页,无法作为爬虫来源', { localDowngraded: true }); continue }
+        if (c.pageKind.imageSource === false) { push('pending', '主体明确,但页面类型是' + c.pageKind.kind + '(商品/新闻/视频/书籍/资料页),不是图片源', { localDowngraded: true }); continue }
+        push('accept', aiReason || ('主体证据:' + ev.reasons.join('; ')), { finalAccepted: true })
         continue
       }
       if (bucket === 'pending') {
-        // AI 因不确定把候选放 pending,但已经过网页检查且主体证据 strong:
-        // 证据达到准入要求,可以进入爬虫;AI 的"待验证"不再是拒绝。
-        if (ev.strength === 'strong' && ev.verified && c.kind !== 'image-direct') {
-          out.push(describe(c, 'accept', '本地复核:网页检查已确认主体(' + ev.reasons.join('; ') + ');AI 未明确接受但证据达标', { evidence: ev }))
+        if (ev.strength === 'strong' && ev.verified && c.kind !== 'image-direct' && c.pageKind.imageSource !== false) {
+          push('accept', '本地复核:网页检查已确认主体(' + ev.reasons.join('; ') + ');AI 未明确接受但证据达标', { localPromoted: true })
           continue
         }
-        out.push(describe(c, 'pending', item.reason || ('证据不足:' + ev.reasons.join('; ')), { evidence: ev }))
+        push('pending', aiReason || ('证据不足:' + ev.reasons.join('; ')), {})
         continue
       }
-      out.push(describe(c, 'reject', item.reason || ('拒绝:' + ev.reasons.join('; ')), { evidence: ev }))
+      push('reject', aiReason || ('拒绝:' + ev.reasons.join('; ')), {
+        aiRejected: true,
+        localConflict: ev.strength === 'strong',
+        conflictNote: ev.strength === 'strong' ? 'AI 拒绝但本地存在强主体证据,保留冲突信息供人工复核' : null,
+      })
     }
     return out
   }
 
+  function buildFunnel(aiPayload, all, accepted, pending, rejected) {
+    const ids = (arr) => new Set((arr || []).map((x) => String((x && x.candidateId) || '')).filter(Boolean))
+    const aiA = ids(aiPayload.accepted)
+    const aiP = ids(aiPayload.pending)
+    const aiR = ids(aiPayload.rejected)
+    const allIds = new Set(all.map((c) => c.id))
+    const valid = (set) => Array.from(set).filter((id) => allIds.has(id)).length
+    const uniqueAccepted = new Set(accepted.map((x) => x.pageUrl || x.url).filter(Boolean))
+    return {
+      rawResults: stats.rawResults,
+      duplicateResults: stats.duplicateResults,
+      candidates: all.length,
+      aiAccepted: valid(aiA),
+      aiPending: valid(aiP),
+      aiRejected: valid(aiR),
+      aiUnmentioned: all.filter((c) => !c.aiDecision || c.aiDecision === 'unmentioned').length,
+      aiForced: all.filter((c) => c.aiDecision === 'forced').length,
+      localAccepted: uniqueAccepted.size,
+      localPending: pending.length,
+      localRejected: rejected.length,
+      localDowngraded: all.filter((c) => c.aiDecision === 'accepted' && c.finalStatus !== 'accept').length,
+      localPromoted: all.filter((c) => c.aiDecision === 'pending' && c.finalStatus === 'accept').length,
+      finalSeeds: uniqueAccepted.size,
+      crawledSources: null,
+    }
+  }
+
+  function finalCoverageReport(candidates, reason) {
+    if (reason) markBudgetExhausted(coverage, reason)
+    return coverageReport(coverage, {
+      candidates,
+      budget: { searches: stats.searches, maxSearches: budgets.maxSearches, rounds: stats.rounds, maxRounds: budgets.maxRounds, tokens: totalTokens(), tokenBudget: budgets.tokenBudget },
+    })
+  }
+
   function finalize(payload, mode) {
+    applyFinishCoverage(coverage, payload.coverage)
     const rawAccepted = mapIds(payload.accepted || [], 'accepted')
     const rawPending = mapIds(payload.pending || [], 'pending')
     const accepted = rawAccepted.filter((x) => x.status === 'accept')
       .concat(rawPending.filter((x) => x.status === 'accept'))
-    const pending = rawAccepted.filter((x) => x.status !== 'accept')
-      .concat(rawPending.filter((x) => x.status !== 'accept'))
-    const rejected = mapIds(payload.rejected || [], 'rejected')
+    const pending = rawAccepted.filter((x) => x.status === 'pending')
+      .concat(rawPending.filter((x) => x.status === 'pending'))
+    const rejected = rawAccepted.filter((x) => x.status === 'reject')
+      .concat(rawPending.filter((x) => x.status === 'reject'))
+      .concat(mapIds(payload.rejected || [], 'rejected'))
     const mentioned = new Set(accepted.map((x) => x.id).concat(pending.map((x) => x.id)).concat(rejected.map((x) => x.id)))
     for (const u of order) {
       const c = candidates.get(u)
       if (mentioned.has(c.id)) continue
       const ev = evidenceOf(c)
-      pending.push(describe(c, 'pending', 'AI 未在最终答复中提及,保留待验证', { evidence: ev }))
+      c.pageKind = pageContentKind(c)
+      const reasonText = 'AI 未在最终答复中提及,保留待验证'
+      annotateDecision(c, 'unmentioned', '', 'pending', reasonText, ev)
+      pending.push(describe(c, 'pending', reasonText, {
+        evidence: ev,
+        extra: {
+          aiDecision: 'unmentioned', aiReason: '', localDecision: 'pending', finalStatus: 'pending',
+          decisionTrace: c.decisionTrace,
+        },
+      }))
     }
     summary = clip(payload.summary || '', 2000)
     if (Array.isArray(payload.limitations)) for (const x of payload.limitations.slice(0, 10)) limitations.push(clip(x, 300))
+    const all = order.map((u) => candidates.get(u))
+    const funnel = buildFunnel(payload, all, accepted, pending, rejected)
+    const exhausted = (stats.rounds >= budgets.maxRounds || stats.searches >= budgets.maxSearches || totalTokens() >= budgets.tokenBudget)
+      ? '预算/轮次耗尽,未覆盖方向未执行' : null
+    const cov = finalCoverageReport(all, exhausted)
+    if (cov.gaps.length) limitations.push('覆盖缺口: ' + cov.gaps.map((g) => g.label).join(', '))
+    if (funnel.aiAccepted > 0 && funnel.localAccepted === 0) {
+      limitations.push('AI 接受了 ' + funnel.aiAccepted + ' 个候选,但本地证据/页面类型复核后 0 个通过;不要把这批候选当成已采到图片')
+    }
     finished = true
-    finalPayload = { mode: mode || 'ai', accepted, pending, rejected, summary, limitations }
+    finalPayload = { mode: mode || 'ai', accepted, pending, rejected, summary, limitations, funnel, coverage: cov }
     return finalPayload
   }
 
@@ -440,24 +561,60 @@ export async function runSearchAgent(opts) {
     for (const u of order) {
       const c = candidates.get(u)
       const ev = evidenceOf(c)
+      c.pageKind = pageContentKind(c)
+      let statusText = 'reject'
+      let reasonText = ''
       if (c.kind === 'image-direct') {
-        rejected.push(describe(c, 'reject', '只有图片直链,缺少来源网页', { evidence: ev }))
+        reasonText = '只有图片直链,缺少来源网页'
+      } else if (ev.strength === 'strong' && c.pageKind.imageSource === true) {
+        statusText = 'accept'
+        reasonText = '预算/轮次耗尽,按本地证据接受' + (ev.verified ? '(已检查页面证据)' : '(未经网页检查)')
       } else if (ev.strength === 'strong') {
-        accepted.push(describe(c, 'accept', '预算/轮次耗尽,按本地证据接受(已检查页面证据)' + (ev.verified ? '' : '(未经网页检查)'), { evidence: ev }))
+        statusText = 'pending'
+        reasonText = '主体明确,但页面类型是' + c.pageKind.kind + '(商品/新闻/视频/书籍/资料页),不是明确图片源;待人工复核'
       } else if (ev.strength === 'weak') {
-        pending.push(describe(c, 'pending', '仅弱证据,待验证:' + ev.reasons.join('; '), { evidence: ev }))
+        statusText = 'pending'
+        reasonText = '仅弱证据,待验证:' + ev.reasons.join('; ')
       } else {
-        rejected.push(describe(c, 'reject', '缺少主体证据:' + ev.reasons.join('; '), { evidence: ev }))
+        reasonText = '缺少主体证据:' + ev.reasons.join('; ')
       }
+      annotateDecision(c, 'forced', '', statusText, reasonText, ev, { trace: [{ layer: 'system', decision: 'forced-finalize', reason: String(reason || '') }] })
+      const desc = describe(c, statusText, reasonText, {
+        evidence: ev,
+        extra: {
+          aiDecision: 'forced', aiReason: '', localDecision: statusText, finalStatus: statusText,
+          decisionTrace: c.decisionTrace, forceReason: String(reason || ''),
+        },
+      })
+      if (statusText === 'accept') accepted.push(desc)
+      else if (statusText === 'pending') pending.push(desc)
+      else rejected.push(desc)
     }
     finished = true
-    summary = '搜索在预算或轮次内未由 AI 收尾,已按规则收尾(' + reason + ')'
+    summary = '搜索在预算或轮次内未由 AI 收尾,已按本地证据收尾(' + reason + ')'
     limitations.push('AI 未在预算内给出 finish')
-    finalPayload = { mode: 'forced', accepted, pending, rejected, summary, limitations }
+    const all = order.map((u) => candidates.get(u))
+    const funnel = buildFunnel({ accepted: [], pending: [], rejected: [] }, all, accepted, pending, rejected)
+    const cov = finalCoverageReport(all, String(reason || status || 'budget'))
+    if (cov.gaps.length) limitations.push('覆盖缺口: ' + cov.gaps.map((g) => g.label).join(', '))
+    finalPayload = { mode: 'forced', accepted, pending, rejected, summary, limitations, funnel, coverage: cov }
     return finalPayload
   }
 
-  const toolCatalog = { webEngines: enginesWeb, imageEngines: enginesImage, modes: ['web', 'image'], budget: budgets }
+  const toolCatalog = {
+    webEngines: enginesWeb,
+    imageEngines: enginesImage,
+    catalog: catalog ? {
+      tools: catalog.tools,
+      categories: catalog.categories,
+      availableWeb: catalog.availableWeb,
+      availableImage: catalog.availableImage,
+      summary: { total: catalog.totalCount, available: catalog.configuredCount, unavailable: catalog.unavailableCount },
+    } : null,
+    coverage: coverageBrief(),
+    modes: ['web', 'image'],
+    budget: budgets,
+  }
   const contextMsg = JSON.stringify({
     userPrompt: prompt,
     effectiveConditions: {
@@ -467,7 +624,7 @@ export async function runSearchAgent(opts) {
     },
     manualOverrides: conditions.manual || null,
     tools: toolCatalog,
-    protocol: '每轮只输出一个 JSON 动作(search/inspect/finish),不要输出其他文字',
+    protocol: '每轮只输出一个 JSON 动作(search/inspect/finish),不要输出其他文字。search 可带 coveragePlan:[{category,applicable,reason,providers,queries}];finish 可带 coverage:{notApplicable:[{category,reason}],noTools:[...],budgetLimited:[...],searched:[...]}。',
   }, null, 2)
 
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: contextMsg }]
@@ -478,6 +635,8 @@ export async function runSearchAgent(opts) {
     provider: (() => { try { const st = providers.status(); return st.defaultProvider } catch { return null } })(),
     model: (() => { try { const st = providers.status(); return st.defaultProvider && st.defaultProvider.model } catch { return null } })(),
     budgets, engines: { web: enginesWeb, image: enginesImage },
+    catalog: catalog ? { total: catalog.totalCount, available: catalog.configuredCount, unavailable: catalog.unavailableCount, web: catalog.availableWeb, image: catalog.availableImage } : null,
+    coverage: coverageBrief(),
     promptVersion: PROMPT_VERSION, promptHash: PROMPT_HASH,
     message: 'AI 搜索代理已启动',
   })
@@ -513,7 +672,7 @@ export async function runSearchAgent(opts) {
       try {
         chat = await withTimeout(providers.chat({
           purpose: 'search-agent', stage: roundStage, round, taskId, runId, json: true,
-          maxTokens: 1200, temperature: 0.1, messages,
+          maxTokens: 4096, temperature: 0.1, messages,
         }), Math.min(budgets.timeoutMs, 90000), '模型响应')
       } catch (err) {
         chat = { ok: false, error: clip(err && err.message || err, 300), code: err && err.code, latencyMs: Date.now() - start }
@@ -592,15 +751,50 @@ export async function runSearchAgent(opts) {
       } else {
         stage('source-review', 'AI 正在做最终来源决策')
         await autoInspectFinalists(action)
+        applyFinishCoverage(coverage, action.coverage)
+        const preCoverage = coverageReport(coverage, {
+          candidates: order.map((u) => candidates.get(u)),
+          budget: { searches: stats.searches, maxSearches: budgets.maxSearches, rounds: stats.rounds, maxRounds: budgets.maxRounds, tokens: totalTokens(), tokenBudget: budgets.tokenBudget },
+        })
+        const hasBudget = stats.rounds < budgets.maxRounds && stats.searches < budgets.maxSearches && totalTokens() < budgets.tokenBudget
+        if (catalog && preCoverage.gaps.length && coverage.guardRounds < 1 && hasBudget) {
+          coverage.guardRounds += 1
+          const gapText = preCoverage.gaps.map((g) => g.label + '(' + (g.providers || []).join('/') + ')').join('、')
+          emit('ai:coverage', {
+            taskId, runId, round, stage: 'source-review', status: 'gap',
+            brief: { totals: preCoverage.totals, coverageRate: preCoverage.coverageRate, gaps: preCoverage.gaps },
+            gaps: preCoverage.gaps,
+            message: '覆盖检查发现未探索方向:' + gapText + ',要求 AI 继续搜索或说明原因',
+          })
+          if (trace && trace.store) {
+            try {
+              trace.store.step({
+                runId, taskId, round, stage: 'coverage-review', action: 'coverage-guard', ok: true,
+                toolInput: { gaps: preCoverage.gaps },
+                toolResult: { gaps: preCoverage.gaps.length, instruction: 'continue-or-explain' },
+              })
+            } catch { /* ignore */ }
+          }
+          messages.push({ role: 'assistant', content: JSON.stringify(action).slice(0, 4000) })
+          messages.push({
+            role: 'user',
+            content: JSON.stringify({
+              coverageGaps: preCoverage.gaps,
+              instruction: '覆盖检查:以上方向适用且当前有可用工具,但尚未实际搜索。请继续 search 补充;如果确认不适用/没有工具/预算不足,请在 finish 的 coverage.notApplicable / noTools / budgetLimited 中逐项说明原因,不要无理由结束。',
+            }).slice(0, 6000),
+          })
+          continue
+        }
         finalize(action, 'ai')
         if (trace && trace.store) {
           try {
             trace.store.step({
               runId, taskId, round, stage: 'final-decision', action: 'finish', ok: true,
-              toolInput: { accepted: action.accepted || [], pending: action.pending || [], rejected: action.rejected || [] },
+              toolInput: { accepted: action.accepted || [], pending: action.pending || [], rejected: action.rejected || [], coverage: action.coverage || null },
               toolResult: {
                 accepted: finalPayload.accepted.length, pending: finalPayload.pending.length,
                 rejected: finalPayload.rejected.length, summary: finalPayload.summary,
+                funnel: finalPayload.funnel, coverage: finalPayload.coverage && finalPayload.coverage.totals,
               },
               candidates: candidates.size,
             })
@@ -684,10 +878,17 @@ export async function runSearchAgent(opts) {
     for (const x of finalPayload.rejected) {
       emit('source:candidate', { taskId, runId, stage: 'source-review', status: 'reject', candidateId: x.id, url: x.pageUrl || x.url, title: x.title, reason: x.reason, evidence: x.evidence, message: '来源被拒绝:' + (x.title || x.url) })
     }
+    emit('ai:coverage', {
+      taskId, runId, stage: 'source-review', status: 'final', report: finalPayload.coverage,
+      brief: finalPayload.coverage ? { totals: finalPayload.coverage.totals, coverageRate: finalPayload.coverage.coverageRate, gaps: finalPayload.coverage.gaps } : null,
+      message: '搜索覆盖报告:已覆盖 ' + (finalPayload.coverage ? finalPayload.coverage.totals.searched : 0) + ' 个方向,缺口 ' + (finalPayload.coverage ? finalPayload.coverage.totals.unsearched : 0) + ' 个',
+    })
     emit('ai:finish', {
       taskId, runId, stage: 'source-review', status: 'done', ok: true,
       accepted: finalPayload.accepted.length, pending: finalPayload.pending.length, rejected: finalPayload.rejected.length,
       summary: finalPayload.summary, limitations: finalPayload.limitations, mode: finalPayload.mode,
+      funnel: finalPayload.funnel,
+      coverage: finalPayload.coverage ? { totals: finalPayload.coverage.totals, coverageRate: finalPayload.coverage.coverageRate, gaps: finalPayload.coverage.gaps } : null,
       rounds: stats.rounds, searches: stats.searches, inspects: stats.inspects,
       usage: { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, totalTokens: totalTokens() },
       message: 'AI 搜索结束:接受 ' + finalPayload.accepted.length + ' · 待验证 ' + finalPayload.pending.length + ' · 拒绝 ' + finalPayload.rejected.length,
@@ -708,6 +909,6 @@ export async function runSearchAgent(opts) {
     skippedNoPage: stats.skippedNoPage,
     searchFailures: stats.searchFailures, inspectFailures: stats.inspectFailures,
     provider: providerInfo, promptVersion: PROMPT_VERSION, promptHash: PROMPT_HASH,
-    budgetStopped,
+    budgetStopped, funnel: finalPayload.funnel, coverage: finalPayload.coverage,
   }
 }

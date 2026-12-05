@@ -39,6 +39,24 @@ export function unwrapBingUrl(raw) {
   } catch { return s }
 }
 
+async function getJson(url, ctx, opts) {
+  const o = opts || {}
+  const timeout = o.timeoutMs || 15000
+  const headers = { 'user-agent': UA, accept: 'application/json' }
+  if (ctx && ctx.proxy) {
+    const r = await proxyFetch(url, { proxy: ctx.proxy, timeout: timeout, headers: headers })
+    if (r.status !== 200) throw new Error('HTTP ' + r.status)
+    return JSON.parse(r.text())
+  }
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeout)
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers: headers, redirect: 'follow' })
+    if (!r.ok) throw new Error('HTTP ' + r.status)
+    return await r.json()
+  } finally { clearTimeout(timer) }
+}
+
 function decodeEntities(s) {
   return String(s || '')
     .replace(/<[^>]+>/g, ' ')
@@ -79,19 +97,51 @@ export function parseDdgWeb(html, limit) {
   return out
 }
 
+/** SearXNG JSON 搜索(用户自建实例) */
+export function parseSearxJson(payload, limit) {
+  const list = Array.isArray(payload && payload.results) ? payload.results : []
+  const out = []
+  for (const x of list) {
+    const url = String((x && x.url) || '')
+    if (!/^https?:\/\//i.test(url)) continue
+    out.push({ url, title: decodeEntities(x.title || '').slice(0, 200), snippet: decodeEntities(x.content || x.snippet || '').slice(0, 300) })
+    if (out.length >= (limit || 10)) break
+  }
+  return out
+}
+
 export const WEB_PROVIDERS = {
   'bing-web': {
-    id: 'bing-web', name: 'Bing 网页', async search(q, limit, ctx) {
+    id: 'bing-web', name: 'Bing 网页', group: '通用网页搜索', note: 'HTML 结果页,可能受地区/频率限制',
+    async search(q, limit, ctx) {
       const r = await getHtml('https://www.bing.com/search?q=' + encodeURIComponent(q) + '&count=' + Math.min(20, limit || 10), ctx, { referer: 'https://www.bing.com/' })
       if (r.status !== 200) throw new Error('Bing 网页 HTTP ' + r.status)
       return parseBingWeb(r.text, limit)
     },
   },
+  'bing-cn-web': {
+    id: 'bing-cn-web', name: 'Bing 中国站网页', group: '通用网页搜索', note: 'cn.bing.com,与主站结果可能不同,可补充中文来源',
+    async search(q, limit, ctx) {
+      const r = await getHtml('https://cn.bing.com/search?q=' + encodeURIComponent(q) + '&count=' + Math.min(20, limit || 10), ctx, { referer: 'https://cn.bing.com/' })
+      if (r.status !== 200) throw new Error('Bing 中国站 HTTP ' + r.status)
+      return parseBingWeb(r.text, limit)
+    },
+  },
   'ddg-web': {
-    id: 'ddg-web', name: 'DuckDuckGo 网页', async search(q, limit, ctx) {
+    id: 'ddg-web', name: 'DuckDuckGo 网页', group: '通用网页搜索', note: 'HTML 端点常被限流;失败会记录真实错误',
+    async search(q, limit, ctx) {
       const r = await getHtml('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), ctx)
       if (r.status !== 200) throw new Error('DuckDuckGo 网页 HTTP ' + r.status)
       return parseDdgWeb(r.text, limit)
+    },
+  },
+  'searx-web': {
+    id: 'searx-web', name: 'SearXNG 网页', group: '自建聚合搜索', note: '读取设置里的 SearXNG 地址,使用 JSON API',
+    async search(q, limit, ctx) {
+      const base = String((ctx && ctx.searx) || '').replace(/\/+$/, '')
+      if (!base) throw new Error('未配置 SearXNG 地址')
+      const j = await getJson(base + '/search?q=' + encodeURIComponent(q) + '&format=json&language=all&safesearch=0', ctx)
+      return parseSearxJson(j, limit)
     },
   },
 }
