@@ -373,11 +373,11 @@ npm test
 
 开发者文档:
 
-- 3.4.2 产品化收尾报告:docs/RELEASE-3.4.2.md
-- 3.4.1 验收报告:docs/ACCEPTANCE-3.4.1.md
-- 历史任务诊断:docs/DIAGNOSIS-3.4.1.md
-- API 说明:docs/API.md
-- 架构与相关性说明:docs/ARCHITECTURE-3.0.md、docs/RELEVANCE-3.1.md
+- [3.4.2 产品化收尾报告](docs/RELEASE-3.4.2.md)
+- [3.4.1 验收报告](docs/ACCEPTANCE-3.4.1.md)
+- [历史任务诊断](docs/DIAGNOSIS-3.4.1.md)
+- [API 说明](docs/API.md)
+- [架构说明](docs/ARCHITECTURE-3.0.md)、[相关性说明](docs/RELEVANCE-3.1.md)
 
 ---
 
