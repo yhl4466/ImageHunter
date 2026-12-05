@@ -11,7 +11,13 @@ import { SourceStore } from '../storage/sources.mjs'
 import { normalizeUrl, hostOf, withinScope } from '../core/url-utils.mjs'
 import { scoreAsset } from '../core/relevance.mjs'
 
-export const TASK_MODES = ['search', 'site', 'multi', 'monitor', 'auto']
+/** 低置信 + 明显的站点装饰资源(头像/图标/logo/占位/字体)不进入待复核 */
+export function isUiChromeAsset(asset) {
+  const hay = [asset && asset.imageUrl, asset && asset.alt, asset && asset.imgTitle].join(' ').toLowerCase()
+  return /(buddyicon|avatar|logo|sprite|placeholder|spacer|fontawesome|proxima-nova|\/ap\/build\/)/.test(hay)
+}
+
+const TASK_MODES = ['search', 'site', 'multi', 'monitor', 'auto']
 
 function clamp(n, lo, hi, fallback) {
   const v = Number(n)
@@ -217,6 +223,10 @@ export class TaskService {
         }
 
         const isReview = !!(scored && scored.reviewFlag === 'low-confidence')
+        if (isReview && isUiChromeAsset(asset)) {
+          this._emit('image:filtered', { taskId: task.id, url: asset.imageUrl, reason: '站点装饰资源(头像/图标/字体),不进入待复核', dropped: true })
+          return
+        }
         // 明确不相关:默认不落库;低置信(缺文本证据)保留待复核,但不下载
         if (scored && !scored.pass && !isReview && !keepFiltered) {
           this._emit('image:filtered', { taskId: task.id, url: asset.imageUrl, reason: scored.filteredReason, relevance: scored.relevance, dropped: true })
@@ -358,7 +368,7 @@ export class TaskService {
     const r = this.runners.get(id)
     const live = r ? r.crawler.snapshot() : null
     const queue = this.urls.stats(id)
-    const assets = this.assets.stats(id)
+    const assets = Object.assign(this.assets.stats(id), this.assets.statusCounts({ taskId: id }))
     return {
       taskId: id,
       status: task.status,

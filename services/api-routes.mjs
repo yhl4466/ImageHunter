@@ -115,6 +115,12 @@ export function createApiRouter(ctx) {
   })
 
   add('GET', /^\/api\/assets$/, async (req, res, m, u) => {
+    const baseOpts = {
+      taskId: u.searchParams.get('taskId') || undefined,
+      q: u.searchParams.get('q') || undefined,
+      format: u.searchParams.get('format') || undefined,
+      domain: u.searchParams.get('domain') || undefined,
+    }
     const data = ctx.tasks.assets.list({
       taskId: u.searchParams.get('taskId') || undefined,
       q: u.searchParams.get('q') || undefined,
@@ -129,7 +135,7 @@ export function createApiRouter(ctx) {
       sort: u.searchParams.get('sort') || undefined,
       limit: intParam(u, 'limit', 60), offset: intParam(u, 'offset', 0),
     })
-    return sendOk(res, data)
+    return sendOk(res, Object.assign({}, data, { counts: ctx.tasks.assets.statusCounts(baseOpts) }))
   })
 
   add('GET', /^\/api\/assets\/([\w-]+)$/, async (req, res, m) => {

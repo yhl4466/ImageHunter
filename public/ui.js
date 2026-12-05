@@ -417,7 +417,7 @@
       '</span><small class="mono">' + esc(task.id) + '</small></h3>'
     html += '<div class="cards">' +
       stat('已抓页面', fmtNum(live.pagesFetched || 0), '待抓 ' + fmtNum(queue.pending || 0)) +
-      stat('发现图片', fmtNum(live.imagesDiscovered || 0), '入库 ' + fmtNum(assets.total || 0)) +
+      stat('图片记录', fmtNum(assets.total || 0), '通过 ' + fmtNum(assets.passed || 0) + ' · 待复核 ' + fmtNum(assets.review || 0) + ' · 被过滤 ' + fmtNum(assets.filtered || 0)) +
       stat('失败', fmtNum(live.pagesFailed || 0), 'robots 拦截 ' + fmtNum(live.pagesSkippedByRobots || 0)) +
       stat('速度', (live.pagesPerSecond || 0) + ' 页/秒', '用时 ' + dur(live.elapsedMs || 0)) +
       '</div>'
@@ -661,8 +661,17 @@
       var data = await api(url)
       if (!append) state.assets = []
       state.assets = state.assets.concat(data.items)
-      $('#lib-grid').innerHTML = state.assets.length ? state.assets.map(assetTile).join('') : '<div class="empty">没有符合条件的结果</div>'
-      $('#lib-more').innerHTML = data.items.length >= 60 ? '<button id="lib-next">加载更多</button>' : '<span class="mono">共 ' + data.total + ' 条</span>'
+      var c = data.counts || {}
+      var summary = '共 ' + data.total + ' 条'
+      if (c.total != null) summary += ' · 通过 ' + c.passed + ' · 待复核 ' + c.review + ' · 被过滤 ' + c.filtered
+      if (!state.assets.length && c.total) {
+        $('#lib-grid').innerHTML = '<div class="empty">当前筛选下没有图片。这个任务共 ' + c.total + ' 条记录:通过 ' + c.passed + '、待复核 ' + c.review + '、被过滤 ' + c.filtered + '。<br><div class="row" style="justify-content:center;margin-top:10px"><button id="lib-show-review">查看待复核</button><button id="lib-show-all" class="primary">显示全部结果</button></div></div>'
+        if ($('#lib-show-review')) $('#lib-show-review').onclick = function () { $('#lib-passed').value = 'review'; offset = 0; load(false) }
+        if ($('#lib-show-all')) $('#lib-show-all').onclick = function () { $('#lib-passed').value = ''; offset = 0; load(false) }
+      } else {
+        $('#lib-grid').innerHTML = state.assets.length ? state.assets.map(assetTile).join('') : '<div class="empty">没有符合条件的结果</div>'
+      }
+      $('#lib-more').innerHTML = '<span class="mono">' + summary + '</span>' + (data.items.length >= 60 ? ' <button id="lib-next">加载更多</button>' : '')
       if ($('#lib-next')) $('#lib-next').onclick = function () { offset += 60; load(true) }
       bindTiles()
     }
@@ -697,6 +706,10 @@
         }
       })
     }
+    ;['lib-task', 'lib-format', 'lib-passed', 'lib-sort'].forEach(function (fid) {
+      var el = $('#' + fid)
+      if (el) el.onchange = function () { offset = 0; load(false) }
+    })
     load(false)
   }
 

@@ -86,8 +86,7 @@ export class AssetStore {
     return rowToAsset(this.db.prepare('SELECT * FROM assets WHERE id = ?').get(String(id)))
   }
 
-  list(opts) {
-    const o = opts || {}
+  _where(o, ignoreStatus) {
     const where = []
     const params = []
     if (o.taskId) { where.push('task_id = ?'); params.push(String(o.taskId)) }
@@ -101,9 +100,29 @@ export class AssetStore {
     if (o.downloaded === false) where.push("download_status <> 'done'")
     if (o.withHash === true) where.push('sha256 IS NOT NULL')
     if (o.minRelevance) { where.push('COALESCE(relevance, 0) >= ?'); params.push(Number(o.minRelevance)) }
-    if (o.passedOnly) where.push("filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '')")
-    if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
-    if (o.reviewFlag) { where.push('review_flag = ?'); params.push(String(o.reviewFlag)) }
+    if (!ignoreStatus) {
+      if (o.passedOnly) where.push("filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '')")
+      if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
+      if (o.reviewFlag) { where.push('review_flag = ?'); params.push(String(o.reviewFlag)) }
+    }
+    return { where, params }
+  }
+
+  /** 通过 / 待复核 / 被过滤 的分布(不受状态筛选影响),用于界面说明 */
+  statusCounts(opts) {
+    const { where, params } = this._where(opts || {}, true)
+    const sql = 'SELECT COUNT(*) AS total, ' +
+      "SUM(CASE WHEN filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '') THEN 1 ELSE 0 END) AS passed, " +
+      "SUM(CASE WHEN review_flag = 'low-confidence' THEN 1 ELSE 0 END) AS review, " +
+      'SUM(CASE WHEN filtered_reason IS NOT NULL THEN 1 ELSE 0 END) AS filtered ' +
+      'FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
+    const r = this.db.prepare(sql).get(...params)
+    return { total: Number(r.total || 0), passed: Number(r.passed || 0), review: Number(r.review || 0), filtered: Number(r.filtered || 0) }
+  }
+
+  list(opts) {
+    const o = opts || {}
+    const { where, params } = this._where(o, false)
     const sql = 'SELECT * FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
       ' ORDER BY ' + (SORTABLE[o.sort] || SORTABLE.newest) + ' LIMIT ? OFFSET ?'
     params.push(Math.min(500, Number(o.limit) || 60), Math.max(0, Number(o.offset) || 0))

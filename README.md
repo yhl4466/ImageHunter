@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-78%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-80%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -122,7 +122,7 @@ storage/
   db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
 public/                    index.html 任务中心 + search.html 旧版搜索
 server.mjs                 旧接口 + 新 API 一并挂载
-tests/                     78 项 node:test
+tests/                     80 项 node:test
 ```
 
 数据库迁移 v1→v6 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
@@ -174,6 +174,12 @@ GET  /api/ai/usage           调用次数与 Token 统计
 - **无 AI 降级**:未配置模型或 agent 失败时,自动回退 3.2 规则来源发现,任务仍可运行。
 
 真实运行(DeepSeek,2 轮/4 搜索,8238 tokens):22 候选 → 4 接受、2 待验证、16 拒绝,接受项均为真实伊蕾娜壁纸来源页;ddg-web 失败被如实记录。详见 [AI 搜索代理说明](docs/AGENT-3.3.md) 与 [3.3 验收报告](docs/ACCEPTANCE-3.3.md)。
+
+**3.3.1 修复**:图片库默认「只看通过筛选」,导致待复核记录看起来"消失"(任务却显示入库 13)。现在:
+
+- 任务详情的「图片记录」直接显示 **通过 / 待复核 / 被过滤** 分布,不再只写"入库 13";
+- 图片库筛选下拉 **改选即刷新**,不用再点「筛选」;为空时显示该任务记录分布与「查看待复核 / 显示全部结果」快捷按钮;
+- 低置信且明显是站点装饰(头像、图标、logo、占位、字体)的资源不再进入待复核。
 
 ## 十、3.2.1 修复(实体消歧与准入漏洞)
 
