@@ -212,6 +212,11 @@
       '<div class="chips">' + NL_EXAMPLES.map(function (e) { return '<span class="chip" data-ex="' + esc(e) + '">' + esc(e) + '</span>' }).join('') + '</div>' +
       '<div class="row" style="margin-top:14px"><button class="primary" id="nl-parse">解析需求</button>' +
       '<label class="reason" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nl-proxy" style="width:auto"> 走代理抓取</label>' +
+      '<label class="reason">轮次 <input id="nl-rounds" type="number" min="1" max="8" value="4" style="width:54px"></label>' +
+      '<label class="reason">查询 <input id="nl-searches" type="number" min="1" max="40" value="16" style="width:54px"></label>' +
+      '<label class="reason">检查 <input id="nl-inspects" type="number" min="0" max="20" value="6" style="width:54px"></label>' +
+      '<label class="reason">Token <input id="nl-tokens" type="number" min="5000" max="500000" step="5000" value="60000" style="width:84px"></label>' +
+      '<label class="reason" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="nl-inspect" checked style="width:auto"> 允许检查网页</label>' +
       '<span class="mono" id="nl-ai">' + aiLine + '</span></div></div>' +
       '<div id="nl-result"></div>'
 
@@ -285,6 +290,13 @@
           relevanceThreshold: Number(th.value) || 0.35,
         },
         maxImages: Number($('#nl-max').value) || 40,
+        agent: {
+          maxRounds: Number($('#nl-rounds').value) || 4,
+          maxSearches: Number($('#nl-searches').value) || 16,
+          maxInspects: Number($('#nl-inspects').value) || 0,
+          tokenBudget: Number($('#nl-tokens').value) || 60000,
+          allowInspect: !!($('#nl-inspect') && $('#nl-inspect').checked),
+        },
       }
       try {
         var out = await post('/api/nl/tasks', { prompt: prompt, overrides: overrides })
@@ -420,6 +432,7 @@
 
     if (task.intent) {
       html += intentPanel(task)
+      if (task.config && task.config.agent && task.config.agent.enabled) html += '<div class="panel"><h3>AI 搜索轨迹 <small>轮次 / 查询 / 检查 / Token</small></h3><div id="ai-trace-box"><div class="empty">加载中…</div></div></div>'
       html += '<div class="panel"><h3>检索诊断 <small>候选准入 / 查询 / 访问状态</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
     }
 
@@ -437,6 +450,12 @@
       try {
         var diag = await api('/api/nl/tasks/' + id + '/diagnostics')
         $('#diag-box').innerHTML = renderDiagnostics(diag)
+        if ($('#ai-trace-box')) {
+          try {
+            var tr = await api('/api/tasks/' + id + '/ai-trace')
+            $('#ai-trace-box').innerHTML = renderAiTrace(tr)
+          } catch (e2) { $('#ai-trace-box').innerHTML = '<div class="empty">' + esc(e2.message) + '</div>' }
+        }
       } catch (err) {
         $('#diag-box').innerHTML = '<div class="empty">' + esc(err.message) + '</div>'
       }
@@ -471,6 +490,45 @@
     }
     var m = map[st] || ['idle', st || '未知']
     return '<span class="pill ' + m[0] + '">' + esc(m[1]) + '</span>'
+  }
+
+  function renderAiTrace(d) {
+    var runs = (d && d.runs) || []
+    var usage = (d && d.usage) || {}
+    var head = '<div class="reason">模型调用 ' + fmtNum(usage.calls || 0) + ' 次 · Prompt ' + fmtNum(usage.promptTokens || 0) + ' · Completion ' + fmtNum(usage.completionTokens || 0) + ' tokens(缓存命中不计)</div>'
+    if (!runs.length) return '<div class="empty">本任务未调用搜索代理(规则模式或 AI 不可用)</div>' + head
+    var statusMap = { done: ['ok', '完成'], budget: ['warn', '预算收尾'], 'ai-error': ['bad', 'AI 失败'], timeout: ['warn', '超时'], 'invalid-json': ['bad', '输出非法'], 'no-sources': ['warn', '无来源'] }
+    var html = head
+    runs.slice(0, 3).forEach(function (r) {
+      var sm = statusMap[r.status] || ['idle', r.status || '未知']
+      html += '<div style="margin-top:12px"><div class="row"><span class="pill ' + sm[0] + '">' + esc(sm[1]) + '</span>' +
+        '<span class="mono">轮次 ' + fmtNum(r.rounds) + ' · 搜索 ' + fmtNum(r.searches) + ' · 检查 ' + fmtNum(r.inspects) + '</span>' +
+        '<span class="mono">tokens ' + fmtNum(r.totalTokens) + '</span></div>'
+      if (r.summary) html += '<div class="reason" style="margin-top:6px">' + esc(r.summary) + '</div>'
+      if (r.error) html += '<div class="tag bad">' + esc(r.error) + '</div>'
+      var steps = r.steps || []
+      if (steps.length) {
+        var rows = steps.map(function (s) {
+          var detail = ''
+          var resp = s.response || {}
+          if (s.action === 'search' && resp.searches) {
+            detail = resp.searches.map(function (x) {
+              return esc((x.query || '').slice(0, 40)) + ' [' + esc((x.engines || []).join(',')) + '] → ' + fmtNum(x.results || 0) + ' 条' + (x.errors && x.errors.length ? ' · ' + esc(String((x.errors[0] || {}).error || '')) : '')
+            }).join('<br>')
+          } else if (s.action === 'inspect' && resp.inspected) {
+            detail = resp.inspected.map(function (x) { return esc(x.id) + (x.ok ? ' 成功' : ' 失败:' + esc(x.error || '')) }).join('<br>')
+          } else if (s.action === 'finish') {
+            detail = '接受 ' + fmtNum(resp.accepted || 0) + ' · 待验证 ' + fmtNum(resp.pending || 0) + ' · 拒绝 ' + fmtNum(resp.rejected || 0)
+          } else if (s.error) {
+            detail = esc(s.error)
+          }
+          return '<tr><td>' + s.round + '</td><td>' + esc(s.action || '-') + '</td><td class="reason">' + detail + '</td><td>' + fmtNum((s.promptTokens || 0) + (s.completionTokens || 0)) + '</td><td>' + (s.cached ? '缓存' : (s.ok ? 'OK' : '失败')) + '</td></tr>'
+        }).join('')
+        html += '<table style="margin-top:8px"><thead><tr><th>轮次</th><th>动作</th><th>内容</th><th>Tokens</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      }
+      html += '</div>'
+    })
+    return html
   }
 
   function renderDiagnostics(d) {

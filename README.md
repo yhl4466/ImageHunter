@@ -1,8 +1,8 @@
-# ImageHunter 3.2.1 · 自然语言驱动的图片采集工作站
+# ImageHunter 3.3 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-72%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-78%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -122,10 +122,10 @@ storage/
   db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
 public/                    index.html 任务中心 + search.html 旧版搜索
 server.mjs                 旧接口 + 新 API 一并挂载
-tests/                     72 项 node:test
+tests/                     78 项 node:test
 ```
 
-数据库迁移 v1→v5 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
+数据库迁移 v1→v6 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
 
 ## 六、主要 API
 
@@ -162,7 +162,20 @@ GET  /api/ai/usage           调用次数与 Token 统计
 - 3.1 未实现登录会话管理(Cookie 加密、撤销、验证码暂停检测)
 - 多站并行未做大规模压测
 
-## 九、3.2.1 修复(实体消歧与准入漏洞)
+## 九、3.3 更新(AI 搜索代理)
+
+搜索决策从"本地词典 + 一次查询"改为"AI 多轮搜索代理":
+
+- **真实工具**:新增 Bing 网页 / DuckDuckGo 网页搜索(自动解包 Bing 跳转),图片搜索沿用现有引擎;网页检查复用爬虫 Fetcher + robots + 解析器。
+- **多轮循环**:AI 输出 SEARCH / INSPECT / FINISH,后端执行后把真实结果(条数、错误、候选 ID、剩余预算)回传;不是"多调几次模型"。
+- **候选 ID 协议**:AI 只能提交系统给出的候选 ID,不能编造 URL;finish 时再次核验,弱证据降级待验证、冲突降级拒绝。
+- **预算与安全**:轮次/搜索/检查/Token/超时上限可配;AI 失败或预算耗尽按本地证据收尾,不虚构结果;SSRF、robots、频率、体积限制全部保留。
+- **任务级轨迹**:«ai_runs» / «ai_steps» 记录每轮动作、查询、候选数、Token、耗时、缓存;任务详情新增「AI 搜索轨迹」。
+- **无 AI 降级**:未配置模型或 agent 失败时,自动回退 3.2 规则来源发现,任务仍可运行。
+
+真实运行(DeepSeek,2 轮/4 搜索,8238 tokens):22 候选 → 4 接受、2 待验证、16 拒绝,接受项均为真实伊蕾娜壁纸来源页;ddg-web 失败被如实记录。详见 [AI 搜索代理说明](docs/AGENT-3.3.md) 与 [3.3 验收报告](docs/ACCEPTANCE-3.3.md)。
+
+## 十、3.2.1 修复(实体消歧与准入漏洞)
 
 针对"搜到的网页与主体无关"的专项修复:
 
@@ -175,7 +188,7 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 详见 [3.2.1 修复说明](docs/FIX-3.2.1.md) 与 [3.2.1 验收报告](docs/ACCEPTANCE-3.2.1.md)。
 
-## 十、3.2 更新(搜索准确率与来源准入)
+## 十一、3.2 更新(搜索准确率与来源准入)
 
 针对"主体是伊蕾娜,却搜来一堆无关站点"的问题,3.2 修的是**搜索链路**,不只是评分:
 
@@ -189,7 +202,7 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 对照实验(8 条合成标注):前 5 来源精确率从 **0.60 → 1.00**,无关站点零进入种子;代价是仅拉丁标题的候选进入待验证。详见 [3.2 检索准入说明](docs/SEARCH-3.2.md) 与 [3.2 验收报告](docs/ACCEPTANCE-3.2.md)。
 
-## 十一、3.1 更新(相关性引擎)
+## 十二、3.1 更新(相关性引擎)
 
 3.1 不改变技术路线,重点是把"评分"从字符串计数升级为可解释的证据体系:
 
@@ -205,8 +218,10 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 详见 [相关性引擎说明](docs/RELEVANCE-3.1.md)。
 
-## 十二、文档
+## 十三、文档
 
+- [AI 搜索代理(3.3)](docs/AGENT-3.3.md)
+- [3.3 验收报告](docs/ACCEPTANCE-3.3.md)
 - [实体消歧修复(3.2.1)](docs/FIX-3.2.1.md)
 - [3.2.1 验收报告](docs/ACCEPTANCE-3.2.1.md)
 - [检索准入(3.2)](docs/SEARCH-3.2.md)

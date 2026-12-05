@@ -1,6 +1,11 @@
 import { IntentService } from '../ai/intent.mjs'
 import { expandQueries, buildMatchTerms } from '../ai/expand.mjs'
 import { rerankCandidates, applyRerank } from '../ai/rerank.mjs'
+import { runSearchAgent, AGENT_DEFAULTS } from '../ai/search-agent.mjs'
+import { AIRunStore } from '../storage/ai-runs.mjs'
+import { webSearchOne, webProviderIds } from '../search/web-search.mjs'
+import { searchOne, ENGINES } from '../engines.mjs'
+import { parseHtml } from '../core/parser.mjs'
 import { findSources } from '../discovery/source-finder.mjs'
 import { DiscoveryStore } from '../storage/discoveries.mjs'
 import { normalizeUrl, hostOf } from '../core/url-utils.mjs'
@@ -84,6 +89,9 @@ export class NLTaskService {
     this.events = o.events || null
     this.providers = o.providers || null
     this.discoveries = o.discoveries || new DiscoveryStore(o.db)
+    this.aiRuns = o.aiRuns || new AIRunStore(o.db)
+    this.agentRunner = o.agentRunner || runSearchAgent
+    this.agentTools = o.agentTools || null
     this.intentService = o.intentService || new IntentService({ providers: o.providers, events: o.events })
     this.ctxProvider = o.ctxProvider || (() => ({}))
     this.searchFn = o.searchFn || null
@@ -142,14 +150,51 @@ export class NLTaskService {
     // 关键顺序:先应用人工修改并重算匹配词,再基于最终条件重建查询(不能用修改前生成的列表)
     const queries = expandQueries(intent, { maxQueries: o.maxQueries || 6, rawPrompt: prompt })
     const ctx = this.ctxProvider()
-    const discovery = await this.finder(intent, queries, {
-      engines: Array.isArray(o.engines) && o.engines.length ? o.engines : this.enginesProvider(),
-      perQuery: clamp(o.perQuery, 3, 30, 10),
-      maxQueries: 4,
-      maxSeeds: clamp(o.maxSeeds, 1, 20, 8),
-      ctx,
-      searchFn: this.searchFn || undefined,
-    })
+    // 3.3:AI 主导多轮搜索;失败/未配置时退回规则来源发现
+    const agentBudgets = this._agentBudgets(o.agent)
+    const agentWanted = o.agent !== false && o.useAI !== false && !!(this.providers && this.providers.status().configured) && !this.searchFn
+    let discovery = null
+    let agentInfo = null
+    if (agentWanted) {
+      const pv = this.providers.status().defaultProvider
+      const runId = this.aiRuns.create({ mode: 'agent', providerId: pv && pv.id, model: pv && pv.model })
+      const t0 = Date.now()
+      try {
+        const res = await this.agentRunner({
+          providers: this.providers, prompt, conditions, intent, budgets: agentBudgets,
+          events: this.events, taskId: null, trace: { store: this.aiRuns, runId },
+          tools: this.agentTools || this._agentTools(ctx),
+        })
+        this.aiRuns.finish(runId, {
+          status: res.status === 'done' ? (res.accepted.length ? 'done' : 'no-sources') : res.status,
+          rounds: res.rounds, searches: res.searches, inspects: res.inspects,
+          promptTokens: res.usage.promptTokens, completionTokens: res.usage.completionTokens,
+          summary: res.summary, limitations: res.limitations, error: res.error,
+        })
+        agentInfo = {
+          enabled: true, runId, status: res.status, rounds: res.rounds, searches: res.searches, inspects: res.inspects,
+          usage: res.usage, summary: res.summary, limitations: res.limitations, mode: res.mode,
+          accepted: res.accepted.length, pending: res.pending.length, rejected: res.rejected.length,
+          candidates: res.candidates.length, elapsedMs: Date.now() - t0,
+        }
+        if (res.accepted.length || res.pending.length) discovery = this._discoveryFromAgent(res, intent)
+      } catch (err) {
+        this.aiRuns.finish(runId, { status: 'error', error: String(err.message || err).slice(0, 400), rounds: 0 })
+        agentInfo = { enabled: true, runId, status: 'error', error: String(err.message || err).slice(0, 300) }
+      }
+    }
+    if (!discovery) {
+      discovery = await this.finder(intent, queries, {
+        engines: Array.isArray(o.engines) && o.engines.length ? o.engines : this.enginesProvider(),
+        perQuery: clamp(o.perQuery, 3, 30, 10),
+        maxQueries: 4,
+        maxSeeds: clamp(o.maxSeeds, 1, 20, 8),
+        ctx,
+        searchFn: this.searchFn || undefined,
+      })
+      if (agentInfo) agentInfo.fallback = true
+    }
+    const execQueries = (discovery.queryDetails && discovery.queryDetails.length) ? discovery.queryDetails : queries
 
     // 文本型 AI 二次排序:只对规则接受的候选做重排,失败保留规则结果
     let rerank = { applied: false }
@@ -170,7 +215,7 @@ export class NLTaskService {
     if (!discovery.seeds.length) {
       const err = Object.assign(new Error('没有发现可用来源:候选网页都没有通过准入审查,不做凑数。可放宽条件、换关键词或改用手动 URL 采集'), { statusCode: 422 })
       err.details = {
-        queries: queries,
+        queries: execQueries,
         candidates: (discovery.candidates || []).length,
         accepted: discovery.seeds.length,
         pending: (discovery.pending || []).length,
@@ -182,7 +227,8 @@ export class NLTaskService {
 
     const config = buildCrawlConfig(intent, discovery, o)
     config.conditions = conditions
-    config.queries = queries
+    config.queries = execQueries
+    if (agentInfo) config.agent = agentInfo
     config.rerank = rerank
     config.pendingCandidates = (discovery.pending || []).slice(0, 20)
     const task = this.tasks.createTask({
@@ -193,6 +239,7 @@ export class NLTaskService {
       intent: Object.assign({}, intent, { relevanceThreshold: config.relevanceThreshold }),
     })
 
+    if (agentInfo && agentInfo.runId) { try { this.aiRuns.linkTask(agentInfo.runId, task.id) } catch { /* ignore */ } }
     const allCandidates = discovery.candidates || []
     for (const c of allCandidates.slice(0, 80)) {
       try {
@@ -219,7 +266,7 @@ export class NLTaskService {
     return {
       task: this.tasks.getTask(task.id),
       intent,
-      queries,
+      queries: execQueries,
       conditions,
       rerank,
       discovery: {
@@ -238,6 +285,99 @@ export class NLTaskService {
       },
       meta: parsed.meta,
       aiAvailable: parsed.aiAvailable,
+    }
+  }
+
+  _agentBudgets(raw) {
+    const o = raw && typeof raw === 'object' ? raw : {}
+    const num = (v, min, max, def) => {
+      const n = Number(v)
+      if (!Number.isFinite(n)) return def
+      return Math.max(min, Math.min(max, n))
+    }
+    return {
+      maxRounds: num(o.maxRounds, 1, 8, AGENT_DEFAULTS.maxRounds),
+      maxSearches: num(o.maxSearches, 1, 40, AGENT_DEFAULTS.maxSearches),
+      maxInspects: num(o.maxInspects, 0, 20, AGENT_DEFAULTS.maxInspects),
+      maxQueriesPerRound: num(o.maxQueriesPerRound, 1, 6, AGENT_DEFAULTS.maxQueriesPerRound),
+      perSearch: num(o.perSearch, 3, 20, AGENT_DEFAULTS.perSearch),
+      tokenBudget: num(o.tokenBudget, 5000, 500000, AGENT_DEFAULTS.tokenBudget),
+      timeoutMs: num(o.timeoutMs, 30000, 600000, AGENT_DEFAULTS.timeoutMs),
+      allowInspect: o.allowInspect !== false,
+    }
+  }
+
+  _agentTools(ctx) {
+    const self = this
+    const imageEngines = this.enginesProvider().filter((id) => !!ENGINES[id])
+    return {
+      engines: { web: webProviderIds(), image: imageEngines },
+      search: async (mode, engine, query, limit) => {
+        if (mode === 'web') return webSearchOne(engine, query, limit, ctx)
+        return searchOne(engine, query, limit, ctx)
+      },
+      inspect: async (url) => {
+        try {
+          if (self.tasks && self.tasks.robots) {
+            const verdict = await self.tasks.robots.check(url)
+            if (!verdict.allowed) return { ok: false, error: 'robots 限制: ' + String(verdict.reason || '').slice(0, 120) }
+          }
+          const res = await self.tasks.fetcher.fetch(url, {
+            timeoutMs: 15000, maxBytes: 2 * 1024 * 1024, retries: 1,
+            proxy: ctx.proxy || null, viaProxy: !!(ctx.proxy && ctx.useProxy),
+          })
+          if (!res.ok) return { ok: false, error: 'HTTP ' + res.status }
+          const parsed = parseHtml(res.text, res.finalUrl)
+          return {
+            ok: true, title: parsed.title, description: parsed.description || '',
+            text: String(parsed.text || '').slice(0, 2000),
+            images: (parsed.images || []).length, links: (parsed.links || []).length,
+          }
+        } catch (err) { return { ok: false, error: String(err.message || err).slice(0, 160) } }
+      },
+    }
+  }
+
+  _discoveryFromAgent(res, intent) {
+    const mk = (x, status) => {
+      const src = (x.sources && x.sources[0]) || {}
+      return {
+        url: x.url, domain: x.domain, title: x.title || '', snippet: x.snippet || '',
+        status, relevance: status === 'accept' ? 0.65 : (status === 'pending' ? 0.3 : 0.05),
+        reasons: [x.reason].filter(Boolean), engine: src.engine, query: src.query, rank: src.rank,
+        evidence: x.evidence || [], sources: x.sources || [],
+      }
+    }
+    const candidates = []
+      .concat((res.accepted || []).map((x) => mk(x, 'accept')))
+      .concat((res.pending || []).map((x) => mk(x, 'pending')))
+      .concat((res.rejected || []).map((x) => mk(x, 'reject')))
+    const seeds = (res.accepted || []).map((x) => ({
+      url: x.url, domain: x.domain, score: 0.65, status: 'accept',
+      provenance: {
+        query: (x.sources && x.sources[0] && x.sources[0].query) || '',
+        engine: (x.sources && x.sources[0] && x.sources[0].engine) || '',
+        rank: (x.sources && x.sources[0] && x.sources[0].rank) || null,
+        title: x.title, snippet: x.snippet, relevance: 0.65,
+        reasons: [x.reason].filter(Boolean), sources: x.sources || [], decidedBy: 'ai-agent',
+      },
+    }))
+    const queryDetails = (res.queries || []).map((q) => ({
+      q: q.q, kind: 'agent', mode: q.mode, engines: q.engines, reason: q.reason,
+      includesSubject: true, subject: intent.subject, createdAt: q.createdAt,
+    }))
+    return {
+      queries: queryDetails.map((q) => q.q),
+      queryDetails,
+      engines: Array.from(new Set((res.queries || []).flatMap((q) => q.engines || []))),
+      results: (res.candidates || []).length,
+      candidates,
+      seeds,
+      pending: candidates.filter((c) => c.status === 'pending'),
+      rejected: candidates.filter((c) => c.status === 'reject'),
+      accepted: candidates.filter((c) => c.status === 'accept'),
+      errors: [],
+      agent: { runId: res.runId, status: res.status, summary: res.summary, limitations: res.limitations, usage: res.usage },
     }
   }
 
@@ -272,6 +412,12 @@ export class NLTaskService {
         pagesFetched: (st.live || st.stored || {}).pagesFetched || 0,
         imagesStored: (st.assets || {}).total || 0,
       },
+      agent: cfg.agent || null,
+      aiRuns: this.aiRuns.byTask(taskId).map((r) => ({
+        id: r.id, status: r.status, rounds: r.rounds, searches: r.searches, inspects: r.inspects,
+        promptTokens: r.promptTokens, completionTokens: r.completionTokens, totalTokens: r.totalTokens,
+        summary: r.summary, limitations: r.limitations, error: r.error, startedAt: r.startedAt, finishedAt: r.finishedAt,
+      })),
       discoveryStats: this.discoveries.stats(taskId),
     }
   }

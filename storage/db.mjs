@@ -186,6 +186,54 @@ export const MIGRATIONS = [
       db.exec('CREATE INDEX idx_discoveries_status ON discoveries(task_id, status)')
     },
   },
+  {
+    version: 6,
+    up(db) {
+      // 3.3:任务级 AI 调用轨迹
+      db.exec('ALTER TABLE ai_usage ADD COLUMN task_id TEXT')
+      db.exec('ALTER TABLE ai_usage ADD COLUMN stage TEXT')
+      db.exec('ALTER TABLE ai_usage ADD COLUMN round INTEGER')
+      db.exec('ALTER TABLE ai_usage ADD COLUMN cached INTEGER NOT NULL DEFAULT 0')
+      db.exec('CREATE TABLE ai_runs (\n' +
+        '  id TEXT PRIMARY KEY,\n' +
+        '  task_id TEXT,\n' +
+        "  status TEXT NOT NULL DEFAULT 'running',\n" +
+        '  mode TEXT,\n' +
+        '  rounds INTEGER NOT NULL DEFAULT 0,\n' +
+        '  searches INTEGER NOT NULL DEFAULT 0,\n' +
+        '  inspects INTEGER NOT NULL DEFAULT 0,\n' +
+        '  prompt_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  completion_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  provider_id TEXT,\n' +
+        '  model TEXT,\n' +
+        '  summary TEXT,\n' +
+        '  limitations TEXT,\n' +
+        '  error TEXT,\n' +
+        '  started_at TEXT NOT NULL,\n' +
+        '  finished_at TEXT\n' +
+        ')')
+      db.exec('CREATE TABLE ai_steps (\n' +
+        '  id INTEGER PRIMARY KEY AUTOINCREMENT,\n' +
+        '  run_id TEXT NOT NULL,\n' +
+        '  round INTEGER NOT NULL DEFAULT 0,\n' +
+        '  stage TEXT,\n' +
+        '  action TEXT,\n' +
+        '  ok INTEGER NOT NULL DEFAULT 1,\n' +
+        '  request TEXT,\n' +
+        '  response TEXT,\n' +
+        '  candidates INTEGER NOT NULL DEFAULT 0,\n' +
+        '  prompt_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  completion_tokens INTEGER NOT NULL DEFAULT 0,\n' +
+        '  latency_ms INTEGER NOT NULL DEFAULT 0,\n' +
+        '  cached INTEGER NOT NULL DEFAULT 0,\n' +
+        '  error TEXT,\n' +
+        '  created_at TEXT NOT NULL\n' +
+        ')')
+      db.exec('CREATE INDEX idx_ai_runs_task ON ai_runs(task_id)')
+      db.exec('CREATE INDEX idx_ai_steps_run ON ai_steps(run_id)')
+      db.exec('CREATE INDEX idx_ai_usage_task ON ai_usage(task_id)')
+    },
+  },
 ]
 
 export function currentVersion(db) {

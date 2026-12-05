@@ -35,6 +35,7 @@ export class AIProviderManager {
   remove(id) { return this.store.remove(id) }
   setDefault(id) { return this.store.setDefault(id) }
   usage() { return this.store.usageSummary() }
+  taskUsage(taskId) { return this.store.taskUsage(taskId) }
 
   /** 状态概览:前端据此决定展示"已配置/未配置/不可用" */
   status() {
@@ -75,7 +76,8 @@ export class AIProviderManager {
     const o = opts || {}
     if (o.cacheKey) {
       const hit = this.store.cacheGet(o.cacheKey)
-      if (hit && hit.ok) return Object.assign({}, hit, { fromCache: true })
+      // 缓存命中不是一次新的 API 请求:不记 usage,只回传标记与 0 token
+      if (hit && hit.ok) return { ok: true, text: hit.text, usage: { promptTokens: 0, completionTokens: 0 }, latencyMs: 0, fromCache: true, provider: this.status().defaultProvider }
     }
     const provider = this._pick(o.providerId)
     if (!provider) {
@@ -91,6 +93,7 @@ export class AIProviderManager {
       promptTokens: r.usage ? r.usage.promptTokens : 0,
       completionTokens: r.usage ? r.usage.completionTokens : 0,
       latencyMs: r.latencyMs || 0, error: r.error || null,
+      taskId: o.taskId || null, stage: o.stage || null, round: o.round == null ? null : o.round, cached: false,
     })
     const out = {
       ok: r.ok,

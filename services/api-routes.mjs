@@ -239,6 +239,12 @@ export function createApiRouter(ctx) {
     return sendOk(res, out, 201)
   })
 
+  add('GET', /^\/api\/tasks\/([\w-]+)\/ai-trace$/, async (req, res, m) => {
+    const task = ctx.tasks.getTask(m[1])
+    if (!task) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
+    return sendOk(res, { usage: ctx.ai.taskUsage(m[1]), runs: ctx.nl.aiRuns.byTask(m[1]) })
+  })
+
   add('GET', /^\/api\/nl\/tasks\/([\w-]+)\/diagnostics$/, async (req, res, m) => {
     const d = ctx.nl.diagnostics(m[1])
     if (!d) return sendErr(res, 404, 'TASK_NOT_FOUND', '任务不存在')
