@@ -15,7 +15,7 @@ import { ActivityStore } from './storage/activity.mjs'
 import { TaskService } from './services/task-service.mjs'
 import { DownloadService } from './services/download-service.mjs'
 import { createApiRouter } from './services/api-routes.mjs'
-import { closeBrowser } from './browser.mjs'
+import { closeBrowser, browserStatus, configureBrowser } from './browser.mjs'
 import { Fetcher, DomainGate } from './core/fetcher.mjs'
 import { AIProviderManager } from './ai/providers.mjs'
 import { NLTaskService } from './services/nl-task-service.mjs'
@@ -37,6 +37,13 @@ const DEFAULTS = {
   useProxy: true,
   proxy: 'http://127.0.0.1:10901',
   matchMode: 'all',
+  useBrowserFallback: true,
+  maxBrowserRenders: 20,
+  browserMaxPages: 2,
+  browserWaitMs: 2500,
+  browserVisible: false,
+  browserStartTimeoutMs: 20000,
+  browserIdleMs: 60000,
 }
 
 function loadSettings() {
@@ -48,6 +55,17 @@ function loadSettings() {
 }
 function saveSettings(s) { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2), 'utf8') }
 let settings = loadSettings()
+function applyBrowserSettings() {
+  try {
+    configureBrowser({
+      visible: settings.browserVisible === true,
+      maxPages: settings.browserMaxPages,
+      startTimeoutMs: settings.browserStartTimeoutMs,
+      idleMs: settings.browserIdleMs,
+    })
+  } catch (err) { console.warn('浏览器配置应用失败:', err.message) }
+}
+applyBrowserSettings()
 
 /* ---------- 2.0 服务栈:数据库 / 任务 / 事件 / 下载 ---------- */
 const DB_FILE = process.env.IH_DB || path.join(ROOT, 'data', 'imagehunter.db')
@@ -69,6 +87,13 @@ const nlService = new NLTaskService({
   searchFn: function (id, q, limit, ctx) { return searchOne(id, q, limit, ctx) },
   ctxProvider: function () { return ctxNow() },
   enginesProvider: function () { return activeEngines() },
+  taskDefaults: function () {
+    return {
+      useBrowserFallback: settings.useBrowserFallback !== false,
+      maxBrowserRenders: settings.maxBrowserRenders,
+      browserWaitMs: settings.browserWaitMs,
+    }
+  },
 })
 taskService.externalWorker = function (id) { return !!(nlService && (nlService.isWorking(id) || nlService.hasControl(id))) }
 const downloadService = new DownloadService({
@@ -101,6 +126,7 @@ const api = createApiRouter({
   nl: nlService,
   ai: ai,
   thumb: async function (imageUrl, page) { return await fetchImage(imageUrl, page) },
+  browserStatus: browserStatus,
   readLocal: function (p) {
     const root = downloadRoot()
     const target = path.resolve(String(p || ''))
@@ -118,10 +144,15 @@ const api = createApiRouter({
       crawler: {
         maxDepth: 3, maxPages: 300, maxImages: 3000, concurrency: 4, perDomainConcurrency: 2,
         minIntervalMs: 800, maxRetries: 2, pageTimeoutMs: 20000, respectRobots: true, autoDownload: false,
-        useSitemap: true, useBrowserFallback: false, useProxy: false, proxy: settings.useProxy ? settings.proxy : '',
+        useSitemap: true, useBrowserFallback: settings.useBrowserFallback !== false,
+        maxBrowserRenders: settings.maxBrowserRenders, browserMaxPages: settings.browserMaxPages,
+        browserWaitMs: settings.browserWaitMs, browserVisible: settings.browserVisible === true,
+        browserStartTimeoutMs: settings.browserStartTimeoutMs, browserIdleMs: settings.browserIdleMs,
+        useProxy: false, proxy: settings.useProxy ? settings.proxy : '',
         downloadDir: downloadRoot(), dbFile: DB_FILE,
       },
       engines: Object.values(ENGINES).map(function (e) { return { id: e.id, name: e.name, group: e.group } }),
+      browser: browserStatus(),
     }
   },
 })
@@ -426,6 +457,13 @@ const server = http.createServer(async function (req, res) {
         if (typeof body.useProxy === 'boolean') next.useProxy = body.useProxy
         if (typeof body.proxy === 'string') next.proxy = body.proxy.trim()
         if (typeof body.matchMode === 'string' && ['all', 'any', 'off'].indexOf(body.matchMode) >= 0) next.matchMode = body.matchMode
+        if (typeof body.useBrowserFallback === 'boolean') next.useBrowserFallback = body.useBrowserFallback
+        if (typeof body.maxBrowserRenders === 'number') next.maxBrowserRenders = Math.max(0, Math.min(200, Math.floor(body.maxBrowserRenders)))
+        if (typeof body.browserMaxPages === 'number') next.browserMaxPages = Math.max(1, Math.min(8, Math.floor(body.browserMaxPages)))
+        if (typeof body.browserWaitMs === 'number') next.browserWaitMs = Math.max(500, Math.min(20000, Math.floor(body.browserWaitMs)))
+        if (typeof body.browserVisible === 'boolean') next.browserVisible = body.browserVisible
+        if (typeof body.browserStartTimeoutMs === 'number') next.browserStartTimeoutMs = Math.max(5000, Math.min(60000, Math.floor(body.browserStartTimeoutMs)))
+        if (typeof body.browserIdleMs === 'number') next.browserIdleMs = Math.max(0, Math.min(600000, Math.floor(body.browserIdleMs)))
         if (typeof body.searx === 'string') next.searx = body.searx.trim()
         if (body.keys && typeof body.keys === 'object') {
           next.keys = Object.assign({}, next.keys || {})
@@ -435,8 +473,21 @@ const server = http.createServer(async function (req, res) {
         if (next.allowRestricted) next.safeMode = false
         settings = next
         saveSettings(settings)
-        return json(res, 200, { settings: settings })
+        applyBrowserSettings()
+        return json(res, 200, { settings: settings, browser: browserStatus() })
       }
+    }
+
+    if (u.pathname === '/api/system/shutdown' && req.method === 'POST' && process.env.IH_ALLOW_SHUTDOWN === '1') {
+      setTimeout(function () { shutdown('http') }, 80)
+      return json(res, 202, { ok: true })
+    }
+
+    if (u.pathname === '/api/system/browser') {
+      return json(res, 200, { ok: true, data: browserStatus() })
+    }
+    if (u.pathname === '/api/system/browser/close' && req.method === 'POST') {
+      try { return json(res, 200, { ok: true, data: await closeBrowser('用户请求关闭') }) } catch (err) { return json(res, 500, { ok: false, error: { message: String(err.message || err) } }) }
     }
 
     if (u.pathname === '/api/search/stream') {
@@ -517,19 +568,47 @@ server.listen(port, '127.0.0.1', function () {
   console.log('数据库: ' + DB_FILE)
   console.log('下载目录: ' + downloadRoot())
   console.log('引擎: ' + Object.keys(ENGINES).join(',') + ' | 代理: ' + (settings.useProxy ? settings.proxy : '关闭'))
+  console.log('浏览器: ' + (settings.browserVisible ? '可见模式' : '无头模式') + ' | 最大页面 ' + settings.browserMaxPages + ' | 渲染兜底 ' + (settings.useBrowserFallback ? '开' : '关'))
   taskService.startScheduler(30000)
   taskService.recoverOnBoot().then(function (r) {
     if (r.resumed.length || r.paused.length || r.interrupted.length) console.log('恢复任务:', JSON.stringify(r))
   }).catch(function (e) { console.error('恢复任务失败:', e.message) })
 })
 
-async function shutdown() {
-  try { await closeBrowser() } catch { /* ignore */ }
-  try { taskService.markInterrupted('服务关闭') } catch (e) { /* ignore */ }
-  try { taskService.stopAll(); await taskService.close(1500) } catch (e) { /* ignore */ }
-  try { events.closeAll() } catch (e) { /* ignore */ }
-  try { db.close() } catch (e) { /* ignore */ }
-  process.exit(0)
+let shuttingDown = false
+async function shutdown(signal) {
+  if (shuttingDown) return
+  shuttingDown = true
+  const reason = String(signal || 'shutdown')
+  const forceTimer = setTimeout(function () {
+    console.error('[shutdown] 清理超时(15 秒),强制退出')
+    process.exit(1)
+  }, 15000)
+  try {
+    console.log('[shutdown] 正在停止服务(' + reason + ')...')
+    try { taskService.stopScheduler() } catch (err) { console.warn('停止调度器失败:', err.message) }
+    try { server.close() } catch (err) { console.warn('停止 HTTP 监听失败:', err.message) }
+    if (server.closeIdleConnections) { try { server.closeIdleConnections() } catch { /* ignore */ } }
+    try { await nlService.stopAll(3000) } catch (err) { console.warn('停止 AI 任务失败:', err.message) }
+    try { taskService.markInterrupted('服务关闭') } catch (err) { console.warn('标记任务中断失败:', err.message) }
+    try { taskService.stopAll() } catch (err) { console.warn('停止爬虫失败:', err.message) }
+    try { downloadService.cancelAll() } catch (err) { console.warn('清空下载队列失败:', err.message) }
+    const dlEnd = Date.now() + 3000
+    while (downloadService.stats().active > 0 && Date.now() < dlEnd) await new Promise(function (r) { setTimeout(r, 100) })
+    try { await taskService.close(3000) } catch (err) { console.warn('等待爬虫收尾失败:', err.message) }
+    try { await closeBrowser('服务关闭') } catch (err) { console.warn('关闭浏览器失败:', err.message) }
+    try { events.closeAll() } catch (err) { console.warn('关闭事件连接失败:', err.message) }
+    if (server.closeAllConnections) { try { server.closeAllConnections() } catch { /* ignore */ } }
+    try { db.close() } catch (err) { console.warn('关闭数据库失败:', err.message) }
+    clearTimeout(forceTimer)
+    console.log('[shutdown] 已清理完成')
+    process.exit(0)
+  } catch (err) {
+    clearTimeout(forceTimer)
+    console.error('[shutdown] 清理失败:', err && err.stack || err)
+    process.exit(1)
+  }
 }
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+process.on('SIGINT', function () { shutdown('SIGINT') })
+process.on('SIGTERM', function () { shutdown('SIGTERM') })
+process.on('SIGBREAK', function () { shutdown('SIGBREAK') })

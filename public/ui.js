@@ -71,6 +71,10 @@
     if (s < 3600) return Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒'
     return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分'
   }
+  function taskModeText(mode) {
+    return { auto: '智能采集', site: '单网站', multi: '多网站', monitor: '持续监控', search: '多源搜索' }[mode] || mode || '—'
+  }
+
   function statusPill(st) {
     var map = {
       CREATED: ['idle', '已创建'], QUEUED: ['run', '排队中'], RUNNING: ['run', '运行中'],
@@ -158,12 +162,12 @@
   }
 
   function tasksTable(items) {
-    if (!items || !items.length) return '<div class="empty">还没有任务,去「新建任务」开始第一次采集。</div>'
+    if (!items || !items.length) return '<div class="empty">还没有任务。去「智能采集」输入需求,或到「手动建任务」粘贴已知 URL。</div>'
     var rows = items.map(function (t) {
       var live = (t.stats && t.stats.pagesFetched) || 0
       return '<tr data-task="' + esc(t.id) + '">' +
         '<td><a href="#/tasks/' + esc(t.id) + '">' + esc(t.name) + '</a><div class="mono">' + esc(t.id) + '</div></td>' +
-        '<td>' + esc(t.mode) + '</td>' +
+        '<td>' + esc(taskModeText(t.mode)) + '</td>' +
         '<td>' + statusPill(t.status) + (t.stageLabel ? '<div class="mono" style="font-size:10.5px;color:var(--fg3)">' + esc(t.stageLabel) + '</div>' : '') + '</td>' +
         '<td>' + fmtNum(live) + ' 页</td>' +
         '<td class="mono">' + fmtTime(t.createdAt) + '</td>' +
@@ -218,7 +222,8 @@
             toast('已重新执行搜索阶段', 'ok')
           } else {
             await post('/api/tasks/' + id + '/' + act)
-            toast('已执行:' + act, 'ok')
+            var label = { start: '已启动', pause: '已暂停', resume: '已继续', cancel: '已取消', retry: '已重试失败项', 'rerun-search': '已重新执行搜索' }[act] || '操作完成'
+            toast(label, 'ok')
           }
           render()
         } catch (err) {
@@ -375,7 +380,7 @@
     { id: 'site', name: '单网站递归', desc: '从一个 URL 出发,递归发现页面与图片' },
     { id: 'multi', name: '多网站探索', desc: '多个种子 URL 并行,各自独立队列' },
     { id: 'monitor', name: '持续监控', desc: '保留配置,后续可定时增量采集' },
-    { id: 'search', name: '多源搜索', desc: '跳转到旧版多引擎图片搜索' },
+    { id: 'search', name: '多源搜索', desc: '打开多引擎图片搜索' },
   ]
 
   views.new = async function () {
@@ -401,8 +406,10 @@
       '<div class="field"><label>页面超时(毫秒)</label><input id="f-timeout" type="number" min="1000" max="60000" value="' + d.pageTimeoutMs + '"></div>' +
       '<div class="field"><label>遵守 robots.txt</label><select id="f-robots"><option value="1">是(推荐)</option><option value="0">否</option></select></div>' +
       '<div class="field"><label>自动下载图片</label><select id="f-auto"><option value="0">否,先入库</option><option value="1">是,发现即下载</option></select></div>' +
-      '<div class="field"><label>JS 渲染兜底</label><select id="f-browser"><option value="0">否(默认,只走 HTTP)</option><option value="1">是,内容稀薄时用无头浏览器渲染</option></select></div>' +
-      '<div class="field"><label>网络通道</label><select id="f-proxy"><option value="0">直连(默认)</option><option value="1">走旧版设置里的代理</option></select></div>' +
+      '<div class="field"><label>JS 渲染兜底</label><select id="f-browser"><option value="0"' + (d.useBrowserFallback === false ? ' selected' : '') + '>否,只走 HTTP</option><option value="1"' + (d.useBrowserFallback !== false ? ' selected' : '') + '>是,内容稀薄时用无头浏览器渲染</option></select></div>' +
+      '<div class="field"><label>单任务浏览器渲染上限</label><input id="f-browser-max" type="number" min="0" max="200" value="' + (d.maxBrowserRenders == null ? 20 : d.maxBrowserRenders) + '"></div>' +
+      '<div class="field"><label>浏览器页面等待(毫秒)</label><input id="f-browser-wait" type="number" min="500" max="20000" value="' + (d.browserWaitMs || 2500) + '"></div>' +
+      '<div class="field"><label>网络通道</label><select id="f-proxy"><option value="0">直连(默认)</option><option value="1">使用设置中的代理</option></select></div>' +
       '</div><div class="row" style="margin-top:16px"><button class="primary" id="f-submit">创建并启动</button><span class="mono" id="f-hint"></span></div></div>'
 
     $('#view').innerHTML = html
@@ -412,7 +419,7 @@
         document.querySelectorAll('#modes .mode').forEach(function (x) { x.classList.remove('sel') })
         el.classList.add('sel')
         mode = el.getAttribute('data-mode')
-        if (mode === 'search') $('#f-hint').innerHTML = '多源搜索请使用 <a href="/search.html">旧版搜索页</a>'
+        if (mode === 'search') $('#f-hint').innerHTML = '多源图片搜索请使用 <a href="/search.html">快速搜索页</a>'
         else $('#f-hint').textContent = ''
       }
     })
@@ -430,6 +437,8 @@
         respectRobots: $('#f-robots').value === '1',
         autoDownload: $('#f-auto').value === '1',
         useBrowserFallback: $('#f-browser').value === '1',
+        maxBrowserRenders: +$('#f-browser-max').value,
+        browserWaitMs: +$('#f-browser-wait').value,
         useProxy: $('#f-proxy').value === '1',
       }
       $('#f-submit').disabled = true
@@ -463,22 +472,31 @@
     var live = s.live || s.stored || {}
     var queue = s.queue || {}
     var assets = s.assets || {}
+    var seeds = (task.config && task.config.seedUrls) || []
+    var modeLabel = { auto: '智能采集', site: '单网站递归', multi: '多网站探索', monitor: '持续监控', search: '多源搜索' }[task.mode] || task.mode
+    var stopLabel = (function (r) {
+      var map = { 'max-pages': '达到页面上限', 'max-candidates': '达到候选上限', 'target-reached': '达到目标数量', drained: '队列已排空', stalled: '长时间无进展', cancelled: '用户取消' }
+      if (!r) return task.errorMessage || '—'
+      if (map[r]) return map[r]
+      if (String(r).indexOf('error:') === 0) return '采集异常:' + String(r).slice(6).slice(0, 120)
+      return r
+    })(live.stopReason)
     var html = '<div class="panel"><h3><span class="row">' + esc(task.name) +
       ' <span id="task-status-pill">' + statusPill(task.status) + '</span>' +
       (task.stageLabel && ['done', 'cancelled', 'failed'].indexOf(task.stage) < 0 ? ' <span class="pill run" id="task-stage-pill">' + esc(task.stageLabel) + '</span>' : '') +
       '</span><small class="mono">' + esc(task.id) + '</small></h3>'
     html += '<div class="cards">' +
-      stat('已抓页面', fmtNum(live.pagesFetched || 0), '待抓 ' + fmtNum(queue.pending || 0)) +
+      stat('已抓页面', fmtNum(live.pagesFetched || 0), '正式种子 ' + fmtNum(seeds.length) + ' · 待抓 ' + fmtNum(queue.pending || 0)) +
       stat('图片记录', fmtNum(assets.total || 0), '通过 ' + fmtNum(assets.passed || 0) + ' · 待复核 ' + fmtNum(assets.review || 0) + ' · 被过滤 ' + fmtNum(assets.filtered || 0)) +
       stat('失败', fmtNum(live.pagesFailed || 0), 'robots 拦截 ' + fmtNum(live.pagesSkippedByRobots || 0)) +
       stat('速度', (live.pagesPerSecond || 0) + ' 页/秒', '用时 ' + dur(live.elapsedMs || 0)) +
       '</div>'
     html += '<dl class="kv">' +
-      '<dt>模式</dt><dd>' + esc(task.mode) + '</dd>' +
-      '<dt>种子</dt><dd class="mono">' + (task.config.seedUrls || []).map(esc).join('<br>') + '</dd>' +
-      '<dt>允许域名</dt><dd class="mono">' + (task.config.allowedDomains || []).map(esc).join(', ') + '</dd>' +
-      '<dt>限制</dt><dd>深度 ' + task.config.maxDepth + ' · 页面 ' + task.config.maxPages + ' · 图片 ' + task.config.maxImages + ' · 并发 ' + task.config.concurrency + '/' + task.config.perDomainConcurrency + '</dd>' +
-      '<dt>停止原因</dt><dd>' + esc(live.stopReason || task.errorMessage || '—') + '</dd>' +
+      '<dt>模式</dt><dd>' + esc(modeLabel) + '</dd>' +
+      '<dt>种子</dt><dd class="mono">' + (seeds.length ? seeds.map(esc).join('<br>') : '<span class="reason">尚未发现正式来源(AI 搜索中,或候选未通过准入)</span>') + '</dd>' +
+      '<dt>允许域名</dt><dd class="mono">' + ((task.config.allowedDomains || []).length ? task.config.allowedDomains.map(esc).join(', ') : '—') + '</dd>' +
+      '<dt>限制</dt><dd>深度 ' + task.config.maxDepth + ' · 页面 ' + task.config.maxPages + ' · 图片 ' + task.config.maxImages + ' · 并发 ' + task.config.concurrency + '/' + task.config.perDomainConcurrency + ' · 浏览器渲染 ' + (task.config.maxBrowserRenders == null ? 20 : task.config.maxBrowserRenders) + '</dd>' +
+      '<dt>停止原因</dt><dd>' + esc(stopLabel) + '</dd>' +
       '</dl>'
     html += '<div class="row" style="margin-top:14px">' + taskActions(task) + '</div></div>'
 
@@ -486,8 +504,10 @@
 
     if (task.intent) {
       html += intentPanel(task)
+      html += '<details class="panel advanced"><summary><b>高级诊断</b> <small>AI 动作 / 查询 / 覆盖 / 证据 / Token(展开查看)</small></summary>'
       if (task.config && task.config.agent && task.config.agent.enabled) html += '<div class="panel"><h3>AI 搜索轨迹 <small>轮次 / 查询 / 检查 / Token</small></h3><div id="ai-trace-box"><div class="empty">加载中…</div></div></div>'
-      html += '<div class="panel"><h3>检索诊断 / 搜索覆盖 <small>覆盖状态 · Provider 效果 · 准入漏斗 · 候选证据</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
+      html += '<div class="panel"><h3>搜索覆盖与候选证据 <small>覆盖状态 · Provider 效果 · 准入漏斗 · 候选证据</small></h3><div id="diag-box"><div class="empty">加载中…</div></div></div>'
+      html += '</details>'
     }
 
     html += '<div class="panel"><h3>抓取队列 <small>按优先级排序</small></h3><div id="queue-box"><div class="empty">加载中…</div></div></div>'
@@ -1203,7 +1223,30 @@
     var cfg = await api('/api/system/config')
     var s = cfg.settings || {}
     var c = cfg.crawler || {}
-    var html = '<div class="panel"><h3>采集默认值 <small>新建任务时预填</small></h3><dl class="kv">' +
+    var b = cfg.browser || {}
+    var bs = b.configured || {}
+    var bstate = b.state === 'running'
+      ? ('运行中 · PID ' + (b.pid || '—') + ' · 页面 ' + (b.activePages || 0) + '/' + (b.maxPages || bs.maxPages || 2))
+      : (b.state === 'starting' ? '正在启动' : (b.state === 'closing' ? '正在关闭' : '未运行'))
+    var html = '<div class="panel"><h3>浏览器渲染 <small>默认无头运行;只有明确选择显示窗口才会出现浏览器</small></h3>' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>启用浏览器渲染兜底</label><select id="set-browser-enabled"><option value="1"' + (c.useBrowserFallback !== false ? ' selected' : '') + '>是,内容稀薄时渲染</option><option value="0"' + (c.useBrowserFallback === false ? ' selected' : '') + '>否,只走 HTTP</option></select><small>普通网页优先走 HTTP,只有脚本渲染页面才需要浏览器。</small></div>' +
+      '<div class="field"><label>显示浏览器窗口(高级)</label><select id="set-browser-visible"><option value="0"' + (!s.browserVisible ? ' selected' : '') + '>否,无头运行(推荐)</option><option value="1"' + (s.browserVisible ? ' selected' : '') + '>是,显示窗口</option></select><small>仅调试时开启;下次启动浏览器时生效。</small></div>' +
+      '<div class="field"><label>最大浏览器页面</label><input id="set-browser-pages" type="number" min="1" max="8" value="' + (s.browserMaxPages || 2) + '"><small>同时打开的页面越多,内存占用越高;普通电脑建议 1–2。</small></div>' +
+      '<div class="field"><label>单任务最大渲染次数</label><input id="set-browser-renders" type="number" min="0" max="200" value="' + (c.maxBrowserRenders == null ? 20 : c.maxBrowserRenders) + '"></div>' +
+      '<div class="field"><label>页面等待时间(毫秒)</label><input id="set-browser-wait" type="number" min="500" max="20000" value="' + (c.browserWaitMs || 2500) + '"></div>' +
+      '<div class="field"><label>浏览器启动超时(毫秒)</label><input id="set-browser-start" type="number" min="5000" max="60000" value="' + (bs.startTimeoutMs || 20000) + '"></div>' +
+      '</div><div class="row" style="margin-top:12px"><button class="primary" id="set-browser-save">保存浏览器设置</button><button id="set-browser-close">关闭当前浏览器实例</button><span class="reason" id="set-browser-state">' + esc(bstate) + '</span></div></div>'
+
+    html += '<div class="panel"><h3>搜索源与网络 <small>保存后立即生效</small></h3><div class="form-grid">' +
+      '<div class="field"><label>安全模式</label><select id="set-safe"><option value="1"' + (s.safeMode ? ' selected' : '') + '>开(推荐)</option><option value="0"' + (!s.safeMode ? ' selected' : '') + '>关</option></select></div>' +
+      '<div class="field"><label>允许受限来源</label><select id="set-restricted"><option value="0"' + (!s.allowRestricted ? ' selected' : '') + '>否(推荐)</option><option value="1"' + (s.allowRestricted ? ' selected' : '') + '>是</option></select></div>' +
+      '<div class="field"><label>使用代理</label><select id="set-proxy-use"><option value="0"' + (!s.useProxy ? ' selected' : '') + '>直连</option><option value="1"' + (s.useProxy ? ' selected' : '') + '>使用代理</option></select></div>' +
+      '<div class="field"><label>代理地址</label><input id="set-proxy" placeholder="http://127.0.0.1:10901" value="' + esc(s.proxy || '') + '"></div>' +
+      '<div class="field wide"><label>启用的图片源</label><input id="set-engines" value="' + esc((s.engines || []).join(', ')) + '"><small>逗号分隔;留空不会自动启用全部来源。</small></div>' +
+      '</div><div class="row" style="margin-top:12px"><button class="primary" id="set-search-save">保存搜索设置</button><a href="/search.html?settings=1" class="reason">图库 Key / SearXNG 高级设置 →</a></div></div>'
+
+    html += '<div class="panel"><h3>采集默认值 <small>新建任务时预填</small></h3><dl class="kv">' +
       '<dt>最大深度</dt><dd>' + c.maxDepth + '</dd><dt>最大页面</dt><dd>' + c.maxPages + '</dd>' +
       '<dt>全局并发</dt><dd>' + c.concurrency + '</dd><dt>单域并发</dt><dd>' + c.perDomainConcurrency + '</dd>' +
       '<dt>请求间隔</dt><dd>' + c.minIntervalMs + ' ms</dd><dt>页面超时</dt><dd>' + c.pageTimeoutMs + ' ms</dd>' +
@@ -1211,12 +1254,6 @@
       '<dt>数据库</dt><dd class="mono">' + esc(c.dbFile || '') + '</dd>' +
       '<dt>下载目录</dt><dd class="mono">' + esc(c.downloadDir || '') + '</dd>' +
       '</dl></div>'
-    html += '<div class="panel"><h3>搜索与代理 <small>沿用旧版设置,保存后立即生效</small></h3><dl class="kv">' +
-      '<dt>安全模式</dt><dd>' + (s.safeMode ? '开' : '关') + '</dd>' +
-      '<dt>允许受限来源</dt><dd>' + (s.allowRestricted ? '是' : '否') + '</dd>' +
-      '<dt>代理</dt><dd class="mono">' + esc(s.useProxy ? s.proxy : '未启用') + '</dd>' +
-      '<dt>启用的图源</dt><dd class="mono">' + esc((s.engines || []).join(', ')) + '</dd>' +
-      '</dl><div class="row" style="margin-top:12px"><a href="/search.html?settings=1">打开旧版设置面板 →</a></div></div>'
     html += '<div class="panel"><h3>AI 模型 <small>云端 API / 本地模型;不配置则使用规则解析</small></h3>' +
       '<div id="ai-status" class="reason">加载中…</div><div id="ai-list"></div>' +
       '<div class="ai-form">' +
@@ -1229,10 +1266,81 @@
       '</div>' +
       '<div class="row" style="margin-top:12px"><button class="primary" id="ai-save">添加 Provider</button>' +
       '<span class="reason" id="ai-hint">Key 加密保存在本机,不会回传到页面。</span></div></div>'
-    html += '<div class="panel"><h3>健康状态</h3><div id="health-box" class="mono">加载中…</div></div>'
+    html += '<div class="panel"><h3>健康状态 <small>服务、资源与浏览器</small></h3><div id="health-box">加载中…</div></div>'
     $('#view').innerHTML = html
+
+    async function saveConfig(payload) {
+      var res = await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload || {}) })
+      var body = await res.json().catch(function () { return null })
+      if (!res.ok || !body || body.ok === false) {
+        var msg = body && body.error ? body.error.message : ('HTTP ' + res.status)
+        throw new Error(msg)
+      }
+      return body.settings || {}
+    }
+    function browserStateText(st) {
+      if (!st) return '状态未知'
+      if (st.state === 'running') return '运行中 · PID ' + (st.pid || '—') + ' · 页面 ' + (st.activePages || 0) + '/' + (st.maxPages || 2)
+      if (st.state === 'starting') return '正在启动'
+      if (st.state === 'closing') return '正在关闭'
+      if (st.state === 'error') return '异常:' + (st.lastError || '未知')
+      return '未运行'
+    }
+    async function refreshBrowserStatus() {
+      var el = $('#set-browser-state')
+      if (!el) return
+      try { var st = await api('/api/system/browser'); el.textContent = browserStateText(st) } catch (e) { el.textContent = '读取失败:' + e.message }
+    }
+    $('#set-browser-save').onclick = async function () {
+      var el = this
+      el.disabled = true
+      try {
+        await saveConfig({
+          useBrowserFallback: $('#set-browser-enabled').value === '1',
+          browserVisible: $('#set-browser-visible').value === '1',
+          browserMaxPages: +$('#set-browser-pages').value,
+          maxBrowserRenders: +$('#set-browser-renders').value,
+          browserWaitMs: +$('#set-browser-wait').value,
+          browserStartTimeoutMs: +$('#set-browser-start').value,
+        })
+        toast('浏览器设置已保存,新任务生效', 'ok')
+        await refreshBrowserStatus()
+      } catch (e) { toast('保存失败:' + e.message, 'bad') }
+      finally { el.disabled = false }
+    }
+    $('#set-browser-close').onclick = async function () {
+      if (!confirm('关闭 ImageHunter 当前启动的浏览器实例?正在渲染的任务会失败。')) return
+      var el = this
+      el.disabled = true
+      try { var st = await post('/api/system/browser/close'); $('#set-browser-state').textContent = browserStateText(st); toast('浏览器已关闭', 'ok') } catch (e) { toast('关闭失败:' + e.message, 'bad') }
+      finally { el.disabled = false }
+    }
+    $('#set-search-save').onclick = async function () {
+      var el = this
+      el.disabled = true
+      try {
+        var engines = $('#set-engines').value.split(/[,，\s]+/).map(function (x) { return x.trim() }).filter(Boolean)
+        if (!engines.length) { toast('至少保留一个图片源', 'bad'); el.disabled = false; return }
+        await saveConfig({
+          safeMode: $('#set-safe').value === '1',
+          allowRestricted: $('#set-restricted').value === '1',
+          useProxy: $('#set-proxy-use').value === '1',
+          proxy: $('#set-proxy').value.trim(),
+          engines: engines,
+        })
+        toast('搜索设置已保存', 'ok')
+      } catch (e) { toast('保存失败:' + e.message, 'bad') }
+      finally { el.disabled = false }
+    }
+
     var h = await api('/api/system/health')
-    $('#health-box').textContent = JSON.stringify(h, null, 2)
+    var hb = h.browser || {}
+    $('#health-box').innerHTML = '<div class="cards">' +
+      stat('服务', h.status === 'ok' ? '正常' : (h.status || '未知'), '版本 ' + esc(h.version || '—') + ' · Node ' + esc(h.node || '—')) +
+      stat('运行时间', fmtNum(h.uptimeSec) + ' 秒', '内存 ' + fmtNum(h.memoryMB) + ' MB · 实时连接 ' + fmtNum(h.sseClients)) +
+      stat('任务', fmtNum(h.runningTasks), '运行中') +
+      stat('浏览器', hb.state === 'running' ? '运行中' : (hb.state === 'starting' ? '启动中' : (hb.state === 'error' ? '异常' : '未运行')), '页面 ' + fmtNum(hb.activePages || 0) + '/' + fmtNum(hb.maxPages || 0) + ' · 无头 ' + (hb.visible ? '否' : '是')) +
+      '</div><details class="act-details"><summary>技术详情</summary><pre class="mono">' + esc(JSON.stringify(h, null, 2)) + '</pre></details>'
     await renderAIPanel()
   }
 

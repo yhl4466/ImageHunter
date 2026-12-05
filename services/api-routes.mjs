@@ -93,7 +93,8 @@ export function createApiRouter(ctx) {
       return sendOk(res, await ctx.tasks.resume(id))
     }
     if (action === 'cancel') {
-      if (ctx.nl && ctx.nl.hasControl(id)) return sendOk(res, ctx.nl.cancelTask(id))
+      // AI 控制、爬虫和下载队列都要停止,不能只停在其中一个阶段。
+      if (ctx.nl && ctx.nl.hasControl(id)) { try { ctx.nl.cancelTask(id) } catch { /* 继续取消爬虫 */ } }
       return sendOk(res, ctx.tasks.cancel(id))
     }
     const fn = ctx.tasks[action]
@@ -239,6 +240,7 @@ export function createApiRouter(ctx) {
       memoryMB: Math.round(mem.rss / 1048576),
       sseClients: ctx.events.clientCount(),
       runningTasks: ctx.tasks.runners.size,
+      browser: ctx.browserStatus ? ctx.browserStatus() : null,
     })
   })
 

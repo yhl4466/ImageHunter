@@ -225,6 +225,16 @@
 
 返回该任务发现的来源:`{items:[{id,domain,url,kind,score,reason,createdAt}]}`。
 
+### 浏览器与退出(3.4.2)
+
+- `GET /api/system/browser`:当前浏览器状态(未运行/启动中/运行中/异常/关闭中)、PID、调试端口、Profile、活动页面、排队数、最近错误、最大页面数。
+- `POST /api/system/browser/close`:关闭 ImageHunter 自己启动的浏览器实例、页面、进程树和临时 Profile,不影响用户自己的 Edge/Chrome。
+- `GET /api/system/health`:新增 `browser` 字段。
+- `GET /api/system/config`:新增 `browser` 状态和 `crawler.useBrowserFallback / maxBrowserRenders / browserMaxPages / browserWaitMs / browserVisible / browserStartTimeoutMs / browserIdleMs`。
+- `POST /api/config` 接受上述浏览器字段,并立即应用浏览器并发/可见/超时设置。
+- `POST /api/system/shutdown`:仅当环境变量 `IH_ALLOW_SHUTDOWN=1` 时启用,用于生命周期测试;执行与 SIGINT/SIGTERM/SIGBREAK 相同的异步清理。
+- 默认只有 `IH_VISIBLE=1` 或设置页明确开启时显示浏览器窗口;其他值不会开启可见模式。
+
 ## AI Provider(3.0)
 
 | 方法 | 路径 | 说明 |

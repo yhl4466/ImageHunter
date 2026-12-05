@@ -76,6 +76,7 @@ export function normalizeConfig(raw, mode) {
   c.pageRelevanceThreshold = clamp(c.pageRelevanceThreshold == null ? 0.12 : c.pageRelevanceThreshold, 0, 1, 0.12)
   c.useProxy = !!c.useProxy
   c.useBrowserFallback = !!c.useBrowserFallback
+  c.maxBrowserRenders = clamp(c.maxBrowserRenders == null ? 20 : c.maxBrowserRenders, 0, 200, 20)
   c.browserWaitMs = clamp(c.browserWaitMs || 2500, 500, 20000, 2500)
   c.thinMinText = clamp(c.thinMinText || 160, 0, 5000, 160)
   c.minWidth = clamp(c.minWidth || 0, 0, 100000, 0)

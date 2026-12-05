@@ -78,6 +78,12 @@ export class DownloadService {
     }
   }
 
+  /** 服务退出:清空所有尚未开始的下载;进行中的请求由超时兜底 */
+  cancelAll() {
+    this.queue = []
+    this.queuedByTask.clear()
+  }
+
   /** 取消某任务尚未开始的下载(进行中的请求由超时兜底) */
   cancelTask(taskId) {
     const id = String(taskId)

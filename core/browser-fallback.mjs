@@ -30,7 +30,13 @@ const RENDER_EXPR = `(async () => {
  */
 export async function renderHtml(url, opts) {
   const o = opts || {}
-  const result = await withPage(url, RENDER_EXPR, { wait: o.waitMs || 2500 })
+  const result = await withPage(url, RENDER_EXPR, {
+    wait: o.waitMs || 2500,
+    taskId: o.taskId || 'anonymous',
+    isCancelled: o.isCancelled,
+    onEvent: o.onEvent,
+    startTimeoutMs: o.startTimeoutMs,
+  })
   if (!result || typeof result.html !== 'string') throw new Error('浏览器未返回 HTML')
   return result
 }

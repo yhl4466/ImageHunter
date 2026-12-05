@@ -5,6 +5,7 @@ import { discoverLinks, isHtmlResponse } from './discovery.mjs'
 import { RobotsCache } from './robots.mjs'
 import { discoverSitemaps } from './sitemap.mjs'
 import { isThinHtml, renderHtml } from './browser-fallback.mjs'
+import { cancelTaskPages } from '../browser-manager.mjs'
 import { scorePageRelevance } from './relevance.mjs'
 import { normalizeUrl, hostOf, withinScope } from './url-utils.mjs'
 
@@ -28,6 +29,7 @@ export const DEFAULT_CRAWL_CONFIG = {
   useSitemap: true,
   sitemapMaxUrls: 200,
   useBrowserFallback: false,
+  maxBrowserRenders: 20,
   // 非种子页面低于该相关度就不提取图片、不继续发现链接
   pageRelevanceThreshold: 0.12,
   matchTerms: [],
@@ -280,6 +282,7 @@ export class Crawler {
     this._wantCancel = true
     this.state = 'cancelled'
     this.emit('task:cancelling', {})
+    try { cancelTaskPages(this.taskId) } catch (err) { this.emit('crawl:browser-cleanup-failed', { error: String(err.message || err).slice(0, 200) }) }
     if (this._resumeWaiter) { const r = this._resumeWaiter; this._resumeWaiter = null; r() }
     this._wake()
     return true
@@ -435,7 +438,12 @@ export class Crawler {
 
   async _renderPage(url) {
     try {
-      const rendered = await renderHtml(url, { waitMs: this.config.browserWaitMs })
+      const rendered = await renderHtml(url, {
+        waitMs: this.config.browserWaitMs,
+        taskId: this.taskId,
+        isCancelled: () => this.state === 'cancelled',
+        onEvent: (type, data) => this.emit(type, data),
+      })
       this.stats.browserRenders += 1
       this.emit('crawl:browser-rendered', { url, images: (rendered && rendered.images) || 0 })
       return (rendered && rendered.html) || ''

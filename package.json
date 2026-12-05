@@ -1,9 +1,9 @@
 {
   "name": "imagehunter",
-  "version": "3.4.1",
+  "version": "3.4.2",
   "private": true,
   "type": "module",
-  "description": "ImageHunter 3.4.1 — AI 可观测图片采集与搜索覆盖",
+  "description": "ImageHunter 3.4.2 — 稳定、可长期使用的本地图片采集工具",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test --test-concurrency=1 \"tests/*.test.mjs\"",

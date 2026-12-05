@@ -111,6 +111,7 @@ export class NLTaskService {
     this.ctxProvider = o.ctxProvider || (() => ({}))
     this.searchFn = o.searchFn || null
     this.enginesProvider = o.enginesProvider || (() => ['bing', 'wikimedia', 'openverse'])
+    this.taskDefaults = o.taskDefaults || (() => ({}))
     this.finder = o.finder || findSources
     this.downloadLimit = o.downloadLimit || 60
     this.controls = new Map()
@@ -225,7 +226,7 @@ export class NLTaskService {
     }
     const queries = expandQueries(intent, { maxQueries: overrides.maxQueries || 6, rawPrompt: prompt })
     const decision = this._agentDecision(o)
-    const config = buildCrawlConfig(intent, { seeds: [], accepted: [] }, overrides)
+    const config = buildCrawlConfig(intent, { seeds: [], accepted: [] }, Object.assign({}, this.taskDefaults(), overrides))
     config.conditions = conditions
     config.queries = queries
     config.pendingSources = true
@@ -408,7 +409,7 @@ export class NLTaskService {
         priority: 'manual > ai > default',
       }
       const queries = expandQueries(intent, { maxQueries: overrides.maxQueries || 6, rawPrompt: prompt })
-      const cfg0 = buildCrawlConfig(intent, { seeds: [], accepted: [] }, overrides)
+      const cfg0 = buildCrawlConfig(intent, { seeds: [], accepted: [] }, Object.assign({}, this.taskDefaults(), overrides))
       cfg0.conditions = conditions
       cfg0.queries = queries
       cfg0.pendingSources = true
@@ -592,7 +593,7 @@ export class NLTaskService {
 
       /* ---------- 6. 没有合格来源:明确结束,不启动爬虫 ---------- */
       if (!accepted.length) {
-        const cfgNo = buildCrawlConfig(intent, discovery, overrides)
+        const cfgNo = buildCrawlConfig(intent, discovery, Object.assign({}, this.taskDefaults(), overrides))
         cfgNo.conditions = conditions
         cfgNo.queries = execQueries
         cfgNo.pendingSources = true
@@ -628,7 +629,7 @@ export class NLTaskService {
       }
 
       /* ---------- 7. 用合格来源完成配置并启动爬虫 ---------- */
-      const config = buildCrawlConfig(intent, discovery, overrides)
+      const config = buildCrawlConfig(intent, discovery, Object.assign({}, this.taskDefaults(), overrides))
       config.conditions = conditions
       config.queries = execQueries
       config.agent = agentInfo
@@ -857,6 +858,28 @@ export class NLTaskService {
       return this.restartTask(id, { reason: 'resume' })
     }
     return this.tasks.resume(id)
+  }
+
+  async stopAll(graceMs) {
+    for (const c of this.controls.values()) { try { c.cancel() } catch { /* ignore */ } }
+    const workers = Array.from(this.workers.values())
+    if (workers.length) {
+      await Promise.race([
+        Promise.allSettled(workers.map((p) => Promise.resolve(p).catch(() => {}))),
+        new Promise((resolve) => setTimeout(resolve, graceMs || 3000)),
+      ])
+    }
+    for (const id of Array.from(this.workers.keys())) {
+      try {
+        const t = this.tasks.getTask(id)
+        if (!t || !['RUNNING', 'RESUMING'].includes(t.status)) continue
+        this.tasks.setStage(id, t.stage || 'interrupted', {
+          status: 'INTERRUPTED', stageStatus: 'interrupted',
+          errorMessage: '服务关闭时任务仍在执行(最后阶段:' + (t.stage || '未知') + ')',
+        })
+        this._emit('task:interrupted', { taskId: id, stage: t.stage, reason: 'service-shutdown' })
+      } catch { /* ignore */ }
+    }
   }
 
   cancelTask(id) {
