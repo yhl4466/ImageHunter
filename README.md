@@ -1,8 +1,8 @@
-# ImageHunter 3.2 · 自然语言驱动的图片采集工作站
+# ImageHunter 3.2.1 · 自然语言驱动的图片采集工作站
 
 <p align="center">
   <a href="https://nodejs.org"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933?logo=node.js&logoColor=white"></a>
-  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-68%20passing-brightgreen"></a>
+  <a href="tests"><img alt="tests" src="https://img.shields.io/badge/tests-72%20passing-brightgreen"></a>
   <a href="storage/db.mjs"><img alt="SQLite" src="https://img.shields.io/badge/storage-SQLite%20WAL-003B57?logo=sqlite&logoColor=white"></a>
   <a href="ai/providers.mjs"><img alt="AI" src="https://img.shields.io/badge/AI-cloud%20%7C%20local%20%7C%20none-8b6cf0"></a>
   <a href="https://github.com/yhl4466/ImageHunter"><img alt="GitHub stars" src="https://img.shields.io/github/stars/yhl4466/ImageHunter?style=flat"></a>
@@ -122,7 +122,7 @@ storage/
   db.mjs tasks.mjs urls.mjs assets.mjs logs.mjs sources.mjs
 public/                    index.html 任务中心 + search.html 旧版搜索
 server.mjs                 旧接口 + 新 API 一并挂载
-tests/                     68 项 node:test
+tests/                     72 项 node:test
 ```
 
 数据库迁移 v1→v5 自动执行;旧库升级只增列、不删数据(详见 [docs/ARCHITECTURE-3.0.md](docs/ARCHITECTURE-3.0.md) 与 [相关性引擎说明](docs/RELEVANCE-3.1.md))。
@@ -162,7 +162,20 @@ GET  /api/ai/usage           调用次数与 Token 统计
 - 3.1 未实现登录会话管理(Cookie 加密、撤销、验证码暂停检测)
 - 多站并行未做大规模压测
 
-## 九、3.2 更新(搜索准确率与来源准入)
+## 九、3.2.1 修复(实体消歧与准入漏洞)
+
+针对"搜到的网页与主体无关"的专项修复:
+
+- **主体证据分级**:主体原文/确认别名 = strong;拉丁转写(如 elaina)= weak,只能 pending;分类学语境(同名蛾)、cosplay、排除词 = conflict,直接 reject。统一由 «discovery/entity-evidence.mjs» 判定。
+- **图库路径不再参与准入**:«/photos/»、«/artwork/»、«/gallery/» 只做同分排序,不能把无主体证据的页面变成 accept。
+- **AI 不能绕过准入**:pending 不会被 AI 提为 accept,reject 不会被复活;AI 只能降级或保持。重排前本地再跑一次排除词/同名实体复核。
+- **查询在人工修改后重建**:解析 → 人工修改 → 重算匹配词 → 重新生成查询 → 搜索。人工改的主体/关键词/排除条件现在会进入实际查询。
+- **查询利用结构化关键词**:主体、关联作品、风格、图片类型、关键属性各生成一条,全部含主体;原始描述保留为旧版对照查询。
+- **图片库默认只看通过筛选**:待复核/被过滤需手动切换,并在图片上显示来源页与缺失条件。
+
+详见 [3.2.1 修复说明](docs/FIX-3.2.1.md) 与 [3.2.1 验收报告](docs/ACCEPTANCE-3.2.1.md)。
+
+## 十、3.2 更新(搜索准确率与来源准入)
 
 针对"主体是伊蕾娜,却搜来一堆无关站点"的问题,3.2 修的是**搜索链路**,不只是评分:
 
@@ -176,7 +189,7 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 对照实验(8 条合成标注):前 5 来源精确率从 **0.60 → 1.00**,无关站点零进入种子;代价是仅拉丁标题的候选进入待验证。详见 [3.2 检索准入说明](docs/SEARCH-3.2.md) 与 [3.2 验收报告](docs/ACCEPTANCE-3.2.md)。
 
-## 十、3.1 更新(相关性引擎)
+## 十一、3.1 更新(相关性引擎)
 
 3.1 不改变技术路线,重点是把"评分"从字符串计数升级为可解释的证据体系:
 
@@ -192,8 +205,10 @@ GET  /api/ai/usage           调用次数与 Token 统计
 
 详见 [相关性引擎说明](docs/RELEVANCE-3.1.md)。
 
-## 十一、文档
+## 十二、文档
 
+- [实体消歧修复(3.2.1)](docs/FIX-3.2.1.md)
+- [3.2.1 验收报告](docs/ACCEPTANCE-3.2.1.md)
 - [检索准入(3.2)](docs/SEARCH-3.2.md)
 - [3.2 验收报告](docs/ACCEPTANCE-3.2.md)
 - [相关性引擎(3.1)](docs/RELEVANCE-3.1.md)

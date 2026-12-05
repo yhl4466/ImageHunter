@@ -139,8 +139,10 @@ export class NLTaskService {
       priority: 'manual > ai > default',
     }
 
+    // 关键顺序:先应用人工修改并重算匹配词,再基于最终条件重建查询(不能用修改前生成的列表)
+    const queries = expandQueries(intent, { maxQueries: o.maxQueries || 6, rawPrompt: prompt })
     const ctx = this.ctxProvider()
-    const discovery = await this.finder(intent, parsed.queries, {
+    const discovery = await this.finder(intent, queries, {
       engines: Array.isArray(o.engines) && o.engines.length ? o.engines : this.enginesProvider(),
       perQuery: clamp(o.perQuery, 3, 30, 10),
       maxQueries: 4,
@@ -155,7 +157,7 @@ export class NLTaskService {
       try {
         const rr = await rerankCandidates({ providers: this.providers, intent, conditions, candidates: discovery.candidates })
         if (rr.applied) {
-          applyRerank(discovery, rr.items)
+          applyRerank(discovery, rr.items, intent)
           rerank = { applied: true, provider: rr.provider, count: rr.items.length, fromCache: !!rr.fromCache }
         } else {
           rerank = { applied: false, error: rr.error }
@@ -168,7 +170,7 @@ export class NLTaskService {
     if (!discovery.seeds.length) {
       const err = Object.assign(new Error('没有发现可用来源:候选网页都没有通过准入审查,不做凑数。可放宽条件、换关键词或改用手动 URL 采集'), { statusCode: 422 })
       err.details = {
-        queries: parsed.queries,
+        queries: queries,
         candidates: (discovery.candidates || []).length,
         accepted: discovery.seeds.length,
         pending: (discovery.pending || []).length,
@@ -180,7 +182,7 @@ export class NLTaskService {
 
     const config = buildCrawlConfig(intent, discovery, o)
     config.conditions = conditions
-    config.queries = parsed.queries
+    config.queries = queries
     config.rerank = rerank
     config.pendingCandidates = (discovery.pending || []).slice(0, 20)
     const task = this.tasks.createTask({
@@ -217,7 +219,7 @@ export class NLTaskService {
     return {
       task: this.tasks.getTask(task.id),
       intent,
-      queries: parsed.queries,
+      queries,
       conditions,
       rerank,
       discovery: {

@@ -73,11 +73,14 @@ export function synonymsFor(term) {
  */
 export function expandQueries(intent, opts) {
   const o = opts || {}
-  const max = Math.min(8, o.maxQueries || 5)
+  const max = Math.min(8, o.maxQueries || 6)
   const subject = String(intent.subject || '').trim()
-  const keywords = (intent.keywords || []).filter(Boolean)
-  const styles = (intent.styles || []).filter(Boolean)
-  const subjectTerms = Array.from(new Set([subject, ...synonymsFor(subject)].filter(Boolean)))
+  const keywords = (intent.keywords || []).map((x) => String(x).trim()).filter(Boolean)
+  const styles = (intent.styles || []).map((x) => String(x).trim()).filter(Boolean)
+  const synonyms = synonymsFor(subject)
+  const subjectTerms = Array.from(new Set([subject, ...synonyms].filter(Boolean)))
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase()
+  const contextTerms = Array.from(new Set(keywords.filter((k) => !same(k, subject) && !synonyms.some((s) => same(s, k)))))
   const out = []
   const seen = new Set()
 
@@ -85,30 +88,35 @@ export function expandQueries(intent, opts) {
     const s = String(q || '').toLowerCase()
     return subjectTerms.some((t) => t && s.includes(String(t).toLowerCase()))
   }
-  const push = (q, lang, kind, reasons) => {
-    const s = String(q || '').replace(/\s+/g, ' ').trim()
-    if (!s || seen.has(s.toLowerCase())) return
-    // 3.2 主体锁定:没有主体(或其同义词)的查询一律不生成,避免搜到"魔女/摄影"等泛主题
-    if (!hasSubject(s)) return
-    seen.add(s.toLowerCase())
-    out.push({ q: s, lang: lang || (hasCJK(s) ? 'zh' : 'en'), kind: kind || 'base', subject, includesSubject: true, reasons: reasons || [] })
+  const push = (q, kind, reasons) => {
+    const text = String(q || '').replace(/\s+/g, ' ').trim()
+    if (!text || seen.has(text.toLowerCase())) return
+    if (!hasSubject(text)) return
+    seen.add(text.toLowerCase())
+    out.push({
+      q: text, lang: hasCJK(text) ? 'zh' : 'en', kind: kind || 'subject',
+      subject, includesSubject: true, reasons: reasons || [], createdAt: new Date().toISOString(),
+    })
   }
 
   if (subject) {
-    push(subject, hasCJK(subject) ? 'zh' : 'en', 'subject', ['核心主体'])
-    const syn = synonymsFor(subject)
-    if (syn.length) push(subject + ' ' + syn.slice(0, 2).join(' '), 'en', 'synonym', ['主体 + 同义词'])
+    push(subject, 'subject', ['核心主体'])
+    // 关联作品/领域:优先较长的结构化关键词,用它提高针对性但不取代主体
+    const byLength = contextTerms.slice().sort((a, b) => b.length - a.length)
+    const work = byLength[0]
+    if (work) push(subject + ' ' + work, 'subject+work', ['主体 + 关联作品/领域'])
+    if (styles.length) push(subject + ' ' + styles[0], 'styled', ['主体 + 风格'])
+    if (intent.mediaType && intent.mediaType !== 'any') push(subject + ' ' + intent.mediaType, 'media', ['主体 + 图片类型'])
+    const second = byLength.find((t) => t !== work)
+    if (second) push(subject + ' ' + second, 'subject+keyword', ['主体 + 关键属性'])
+    // 旧版对照查询:原始描述(仍包含主体),用于新旧对照
+    if (o.rawPrompt && hasSubject(o.rawPrompt)) push(String(o.rawPrompt).trim().slice(0, 100), 'legacy', ['原始描述(旧版对照)'])
   }
-  if (subject && styles.length) push(subject + ' ' + styles[0], hasCJK(subject) ? 'zh' : 'en', 'styled', ['主体 + 风格'])
-  if (subject && intent.mediaType && intent.mediaType !== 'any') push(subject + ' ' + intent.mediaType, 'en', 'media', ['主体 + 类型'])
-  // 旧版对照查询:直接用原始描述,保留用户最初表达
-  if (o.rawPrompt && hasSubject(o.rawPrompt)) push(String(o.rawPrompt).trim().slice(0, 100), 'any', 'legacy', ['原始描述(旧版对照)'])
 
   if (!out.length) {
-    // 没识别出主体时退回关键词,但标记 lowConfidence 供诊断
-    const fallback = keywords.slice(0, 2).join(' ') || String(o.rawPrompt || '').slice(0, 60)
+    const fallback = contextTerms.slice(0, 2).join(' ') || String(o.rawPrompt || '').slice(0, 60)
     if (fallback) {
-      out.push({ q: fallback, lang: hasCJK(fallback) ? 'zh' : 'en', kind: 'fallback', subject: '', includesSubject: false, reasons: ['未识别主体,使用关键词兜底'] })
+      out.push({ q: fallback, lang: hasCJK(fallback) ? 'zh' : 'en', kind: 'fallback', subject: '', includesSubject: false, reasons: ['未识别主体,使用关键词兜底'], createdAt: new Date().toISOString() })
     }
   }
   return out.slice(0, max)

@@ -1,11 +1,14 @@
 import { searchOne, ENGINES } from '../engines.mjs'
 import { normalizeUrl, hostOf } from '../core/url-utils.mjs'
+import { assessEntityEvidence, galleryHint } from './entity-evidence.mjs'
 
 /**
- * 来源发现 + 准入审查(3.2)
- * 搜索结果只是候选:先按"页面证据"(标题/摘要/URL 是否命中主体)判定
- * accept / pending / reject,只有 accept 才能成为种子 URL。
- * 访问状态(429/403/robots)由爬虫阶段记录,不在这里冒充"内容不相关"。
+ * 来源发现 + 准入审查(3.2.1)
+ * 主体证据统一由 entity-evidence.mjs 判定:
+ *  - strong(主体原文/确认别名)→ accept
+ *  - weak(仅拉丁转写)→ pending,无论 URL 是否像图库
+ *  - none → reject;conflict(同名物种/其他实体/排除词)→ reject
+ * 图库路径只做同分时的轻微排序,不参与准入。
  */
 
 const KNOWN_GOOD = [
@@ -18,7 +21,6 @@ const LOW_VALUE = [
   /pinterest\./, /facebook\./, /instagram\./, /twitter\.com/, /x\.com/, /tiktok\./,
   /youtube\./, /quora\./, /linkedin\./, /amazon\./, /alibaba\./, /taobao\./,
 ]
-const GALLERY_HINT = /(gallery|galleries|photo|photos|illustration|portfolio|album|collection|category|artwork|works|pixiv|danbooru|wallpaper)/i
 
 export function scoreDomain(domain, hits) {
   let score = Math.min(5, hits)
@@ -29,61 +31,20 @@ export function scoreDomain(domain, hits) {
   return { score, known, low }
 }
 
-/**
- * 网页准入判断:只用搜索结果自带的文本证据,不看域名光环。
- * 返回 {status, relevance, reasons}
- */
+/** 页面级准入:只看主体证据,不看域名光环/图库路径 */
 export function reviewCandidate(cand, intent) {
-  const subjectTerms = (intent.subjectTerms && intent.subjectTerms.length ? intent.subjectTerms : [intent.subject])
-    .map((t) => String(t || '').toLowerCase()).filter(Boolean)
-  const styleTerms = (intent.styles || []).map((t) => String(t).toLowerCase())
-  const excludeTerms = (intent.excludeTerms && intent.excludeTerms.length ? intent.excludeTerms : intent.exclude || []).map((t) => String(t).toLowerCase())
-  const title = String(cand.title || '').toLowerCase()
-  const snippet = String(cand.snippet || '').toLowerCase()
-  const url = String(cand.url || '').toLowerCase()
-  const text = title + ' ' + snippet + ' ' + url
-
-  const reasons = []
-  if (excludeTerms.some((t) => t && text.includes(t))) {
-    return { status: 'reject', relevance: 0, reasons: ['命中排除词'] }
+  const ev = assessEntityEvidence(cand, intent)
+  if (ev.strength === 'conflict') {
+    return { status: 'reject', relevance: 0.05, evidence: ev, reasons: ev.reasons }
   }
-
-  // 主体分"原文写法"和"拉丁同义词":中文主体 + 仅拉丁同义词命中时不算强证据
-  const subjectRaw = String(intent.subject || '').toLowerCase()
-  const hasCJKSubject = /[\u4e00-\u9fff]/.test(subjectRaw)
-  const primaryTerms = hasCJKSubject && subjectRaw ? [subjectRaw] : subjectTerms
-  const primaryHit = primaryTerms.some((t) => t && text.includes(t))
-  const latinHit = subjectTerms.some((t) => t && !/[\u4e00-\u9fff]/.test(t) && text.includes(t))
-
-  // 同名物种/学名:如 "Glaucocharis elaina (moth)"
-  const taxonomy = /\(moth\)|\(species\)|\bspecies\b|\bgenus\b|学名|物种|拉丁名/i.test(title + ' ' + snippet)
-  if (!primaryHit && latinHit && taxonomy) {
-    return { status: 'reject', relevance: 0.1, reasons: ['疑似同名物种/非目标实体'] }
+  if (ev.strength === 'strong') {
+    const relevance = +(0.62 + (galleryHint(cand.url) ? 0.02 : 0)).toFixed(2)
+    return { status: 'accept', relevance: Math.min(0.85, relevance), evidence: ev, reasons: ev.reasons }
   }
-
-  const styleHit = styleTerms.some((t) => text.includes(t))
-  let relevance = 0
-  if (primaryHit && title.includes(primaryTerms.find((t) => title.includes(t)))) relevance += 0.6
-  else if (primaryHit) relevance += 0.4
-  else if (latinHit) relevance += 0.25
-  if (styleHit) relevance += 0.15
-  if (GALLERY_HINT.test(url)) relevance += 0.05
-  relevance = +Math.min(1, relevance).toFixed(2)
-
-  if (primaryHit) reasons.push(title.includes(primaryTerms[0]) ? '标题命中主体' : '摘要/URL 命中主体')
-  else if (latinHit) reasons.push('仅命中拉丁同义词')
-  if (styleHit) reasons.push('命中风格词')
-
-  if (primaryHit && relevance >= 0.4) return { status: 'accept', relevance, reasons }
-  if (primaryHit) return { status: 'pending', relevance, reasons }
-  if (latinHit) {
-    // 仅拉丁同义词命中:若同时有风格/图库线索,可接受;否则待验证
-    if (styleHit || GALLERY_HINT.test(url)) {
-      return { status: 'accept', relevance: Math.min(0.5, relevance), reasons: reasons.concat(['拉丁同义词 + 风格/图库线索']) }
-    }
-    return { status: 'pending', relevance: Math.min(relevance, 0.35), reasons: reasons.concat(['仅拉丁同义词,需人工/AI 复核']) }
+  if (ev.strength === 'weak') {
+    return { status: 'pending', relevance: 0.3, evidence: ev, reasons: ev.reasons }
   }
-  return { status: 'reject', relevance, reasons: reasons.concat(['缺少主体证据']) }
+  return { status: 'reject', relevance: 0, evidence: ev, reasons: ev.reasons }
 }
 
 /**
@@ -122,27 +83,36 @@ export async function findSources(intent, queries, opts) {
   }
   await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker))
 
-  // 页面级去重,保留首次出现的搜索证据与最好的标题/摘要
+  // 页面去重:保留所有来源证据(engine/query/rank/title),合并图片直链与描述/标签
   const candidates = new Map()
   for (const it of results) {
     const page = normalizeUrl(it.page || '')
     if (!page) continue
-    const domain = hostOf(page)
-    if (!domain) continue
     let c = candidates.get(page)
     if (!c) {
-      c = { url: page, domain, title: '', snippet: '', query: it.query, engine: it.engine, rank: it.rank, hits: 0 }
+      c = {
+        url: page, domain: hostOf(page), title: '', snippet: '', tags: [],
+        imageUrl: '', hits: 0, evidence: [], query: it.query, engine: it.engine, rank: it.rank,
+      }
       candidates.set(page, c)
     }
     c.hits += 1
+    const source = { engine: it.engine, query: it.query, rank: it.rank, title: it.title || '' }
+    if (!c.evidence.some((e) => e.engine === source.engine && e.query === source.query && e.rank === source.rank)) c.evidence.push(source)
     if (!c.title && it.title) c.title = String(it.title).slice(0, 200)
-    if (!c.snippet && (it.desc || it.snippet || it.context)) c.snippet = String(it.desc || it.snippet || it.context).slice(0, 300)
+    const snip = it.desc || it.snippet || it.context || it.description
+    if (!c.snippet && snip) c.snippet = String(snip).slice(0, 300)
+    if (!c.imageUrl && it.url) c.imageUrl = String(it.url).slice(0, 500)
+    for (const tag of (Array.isArray(it.tags) ? it.tags : [])) {
+      const t = String(tag).slice(0, 40)
+      if (t && !c.tags.includes(t)) c.tags.push(t)
+    }
   }
 
   const reviewed = []
   for (const c of candidates.values()) {
     const r = reviewCandidate(c, intent || {})
-    reviewed.push(Object.assign({}, c, { status: r.status, relevance: r.relevance, reasons: r.reasons }))
+    reviewed.push(Object.assign({}, c, { status: r.status, relevance: r.relevance, reasons: r.reasons, entity: r.evidence }))
   }
   reviewed.sort((a, b) => (b.relevance - a.relevance) || (b.hits - a.hits))
 
@@ -151,14 +121,15 @@ export async function findSources(intent, queries, opts) {
   const rejected = reviewed.filter((c) => c.status === 'reject')
 
   const seeds = []
-  const seen = new Set()
   for (const c of accepted) {
     if (seeds.length >= maxSeeds) break
-    if (seen.has(c.url)) continue
-    seen.add(c.url)
     seeds.push({
       url: c.url, domain: c.domain, score: c.relevance, status: 'accept',
-      provenance: { query: c.query, engine: c.engine, rank: c.rank, title: c.title, snippet: c.snippet, relevance: c.relevance, reasons: c.reasons },
+      provenance: {
+        query: c.query, engine: c.engine, rank: c.rank, title: c.title, snippet: c.snippet,
+        relevance: c.relevance, reasons: c.reasons, evidenceStrength: c.entity && c.entity.strength,
+        sources: c.evidence,
+      },
     })
   }
 

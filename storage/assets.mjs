@@ -101,7 +101,7 @@ export class AssetStore {
     if (o.downloaded === false) where.push("download_status <> 'done'")
     if (o.withHash === true) where.push('sha256 IS NOT NULL')
     if (o.minRelevance) { where.push('COALESCE(relevance, 0) >= ?'); params.push(Number(o.minRelevance)) }
-    if (o.passedOnly) where.push('filtered_reason IS NULL')
+    if (o.passedOnly) where.push("filtered_reason IS NULL AND (review_flag IS NULL OR review_flag = '')")
     if (o.filteredOnly) where.push('filtered_reason IS NOT NULL')
     if (o.reviewFlag) { where.push('review_flag = ?'); params.push(String(o.reviewFlag)) }
     const sql = 'SELECT * FROM assets' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +

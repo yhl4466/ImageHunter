@@ -579,12 +579,12 @@
       '<input id="lib-q" placeholder="搜索 URL / 来源页" value="' + esc(state.filter.q) + '">' +
       '<select id="lib-task">' + opts + '</select>' +
       '<select id="lib-format"><option value="">全部格式</option><option>JPEG</option><option>PNG</option><option>WEBP</option><option>GIF</option><option>SVG</option></select>' +
-      '<select id="lib-passed"><option value="">全部结果</option><option value="passed">只看通过筛选</option><option value="review">待复核(证据不足)</option><option value="filtered">只看被过滤</option></select>' +
+      '<select id="lib-passed"><option value="passed" selected>只看通过筛选</option><option value="">全部结果(含待复核/被过滤)</option><option value="review">待复核(证据不足)</option><option value="filtered">只看被过滤</option></select>' +
       '<select id="lib-sort"><option value="newest">最新</option><option value="largest">体积最大</option><option value="widest">最宽</option></select>' +
       '<button id="lib-go" class="primary">筛选</button>' +
       '<span class="spacer"></span>' +
       '<button id="lib-dl">下载选中</button><span class="mono" id="lib-sel">已选 0</span>' +
-      '</div><div id="lib-grid" class="grid"><div class="empty">加载中…</div></div><div id="lib-more" class="row" style="margin-top:14px"></div></div>'
+      '</div><div class="reason" style="margin-top:6px">默认只显示通过相关性筛选的图片;待复核与被过滤的图片需要手动切换筛选查看。</div><div id="lib-grid" class="grid"><div class="empty">加载中…</div></div><div id="lib-more" class="row" style="margin-top:14px"></div></div>'
     if (id) $('#lib-task').value = id
     var offset = 0
     var load = async function (append) {
@@ -659,6 +659,8 @@
       (a.relevance != null ? '<span class="reason">相关度 ' + Math.round(a.relevance * 100) + '%' + (a.confidence != null ? ' · 置信 ' + Math.round(a.confidence * 100) + '%' : '') + '</span>' : '') +
       (a.reviewFlag ? '<span class="tag">待复核: ' + esc(a.reviewFlag) + '</span>' : '') +
       (a.filteredReason ? '<span class="tag bad">' + esc(a.filteredReason) + '</span>' : '') +
+      (a.scoreBreakdown && a.scoreBreakdown.missing && a.scoreBreakdown.missing.length ? '<span class="reason">缺: ' + esc(a.scoreBreakdown.missing.join('、')) + '</span>' : '') +
+      (a.sourcePage ? '<a class="mono" href="' + esc(a.sourcePage) + '" target="_blank" rel="noreferrer">来源页</a>' : '') +
       '<span class="row"><button data-fb="1" data-id="' + esc(a.id) + '" title="相关">👍</button><button data-fb="0" data-id="' + esc(a.id) + '" title="不相关">👎</button></span>' +
       '</div></div>'
   }

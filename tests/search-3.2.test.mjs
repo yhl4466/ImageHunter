@@ -46,6 +46,42 @@ test('候选准入:无主体证据的页面不进入种子,来源证据保留', 
   assert.ok(!res.seeds.some((s) => s.url === 'https://b.example/'), '不允许用域名根 URL 凑数')
 })
 
+test('人工修改后按最终条件重建查询(不再沿用修改前的查询)', async () => {
+  const db = openDb(':memory:')
+  const tasks = new TaskService({ db, events: new EventService(), fetcher: new Fetcher({ allowPrivate: true, retries: 0 }) })
+  let captured = null
+  const fakeFinder = async (intent, queries) => {
+    captured = { intent, queries }
+    return {
+      queries: queries.map((q) => q.q), engines: ['fake'], results: 1,
+      candidates: [], accepted: [{ domain: 'a.example', relevance: 0.8 }],
+      seeds: [{ url: 'https://a.example/gallery', domain: 'a.example', score: 0.8, status: 'accept', provenance: { query: queries[0].q } }],
+      pending: [], rejected: [], errors: [],
+    }
+  }
+  const nl = new NLTaskService({ db, tasks, events: new EventService(), discoveries: new DiscoveryStore(db), finder: fakeFinder, enginesProvider: () => ['bing'], ctxProvider: () => ({}) })
+  const out = await nl.create({
+    prompt: '伊蕾娜 插画', useAI: false, autoStart: false,
+    overrides: { intent: { subject: '爱丽丝', keywords: ['爱丽丝', '仙境'], styles: ['illustration'], exclude: ['cosplay'], minWidth: 300, minHeight: 200, formats: [] } },
+  })
+  assert.equal(out.task.intent.subject, '爱丽丝')
+  assert.equal(captured.intent.subject, '爱丽丝', 'finders 必须收到最终条件')
+  const qs = captured.queries
+  assert.ok(qs.length >= 2)
+  for (const q of qs) {
+    assert.match(q.q, /爱丽丝/, '查询必须包含最终主体: ' + q.q)
+    assert.doesNotMatch(q.q, /伊蕾娜/, '不能沿用修改前的主体: ' + q.q)
+    assert.equal(q.includesSubject, true)
+  }
+  assert.ok(qs.some((q) => q.kind === 'subject+work'), '关联作品应参与查询')
+  assert.deepEqual(out.task.config.queries.map((q) => q.q), qs.map((q) => q.q), '保存的查询应与实际执行一致')
+  assert.equal(out.task.config.minWidth, 300)
+  assert.deepEqual(out.task.config.formats, [])
+  await tasks.close(1000)
+  db.close()
+})
+
+
 test('条件优先级:人工修改覆盖 AI,且只改指定字段', async () => {
   const db = openDb(':memory:')
   const tasks = new TaskService({ db, events: new EventService(), fetcher: new Fetcher({ allowPrivate: true, retries: 0 }) })
