@@ -4,7 +4,7 @@ import http from 'node:http'
 import { Fetcher } from '../core/fetcher.mjs'
 import { Crawler } from '../core/crawler.mjs'
 import { isThinHtml } from '../core/browser-fallback.mjs'
-import { ensureBrowser } from '../browser.mjs'
+import { ensureBrowser, closeBrowser } from '../browser.mjs'
 
 async function browserReady() {
   try { await ensureBrowser(12000); return true } catch { return false }
@@ -55,4 +55,5 @@ test('JS 渲染兜底:静态抓取为空时改用无头浏览器,发现动态图
   assert.ok(stats.browserRenders >= 1, '应至少渲染一次: ' + JSON.stringify(stats))
   assert.ok(stats.imagesDiscovered >= 1, '应发现动态插入的图片')
   assert.ok(events.some(([t]) => t === 'crawl:browser-rendered'))
+  await closeBrowser('test cleanup')
 })

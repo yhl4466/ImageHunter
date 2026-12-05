@@ -47,6 +47,18 @@ function nowIso() { return new Date().toISOString() }
 function warn(message) { lastError = String(message || ''); console.warn('[browser] ' + lastError) }
 function isPidAlive(pid) { if (!pid) return false; try { process.kill(pid, 0); return true } catch { return false } }
 
+function childPids(pid) {
+  if (!pid || process.platform !== 'win32') return []
+  try {
+    const r = spawnSync('wmic', ['process', 'where', 'ParentProcessId=' + pid, 'get', 'ProcessId', '/format:csv'], { encoding: 'utf8', timeout: 5000, windowsHide: true })
+    const out = String((r && r.stdout) || '')
+    return out.split(/\r?\n/).map(function (line) {
+      const m = /(\d+)\s*$/.exec(line)
+      return m ? Number(m[1]) : 0
+    }).filter(function (x) { return x && x !== pid })
+  } catch { return [] }
+}
+
 function killTree(pid) {
   if (!pid) return false
   try {
@@ -292,12 +304,15 @@ export async function closeBrowser(reason) {
     await closeAllTargets()
     if (browserCdp && !browserCdp.closed) { try { await browserCdp.send('Browser.close', {}, 3000) } catch { /* 进程清理兜底 */ } }
     const pid = child && child.pid ? child.pid : null
+    const kids = pid ? childPids(pid) : []
     if (pid) {
-      // 给 Browser.close 一个很短的优雅窗口,然后趁根进程还在时清理整棵树;
+      // 给 Browser.close 一个很短的优雅窗口,然后清理根进程和已记录的子进程;
       // 如果等根进程先退出,crashpad/renderer 子进程可能变成孤儿并锁住 Profile。
       await sleep(300)
       if (isPidAlive(pid)) killTree(pid)
+      for (const kid of kids) if (isPidAlive(kid)) killTree(kid)
       if (!(await waitPidGone(pid, 5000))) warn('浏览器进程未在超时内退出,已尝试进程树清理: ' + pid)
+      for (const kid of kids) if (isPidAlive(kid)) warn('浏览器子进程未退出: ' + kid)
     }
     for (const s of Array.from(sockets)) { try { await s.close() } catch { /* ignore */ } }
     sockets.clear()

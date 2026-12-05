@@ -79,6 +79,7 @@
   - 仍在则 `taskkill /PID <pid> /T /F` 清理自己的进程树;
   - 关闭所有 CDP WebSocket;
   - 删除临时 Profile(12 次重试,应对 Windows 句柄延迟);
+- 关闭前记录根进程的直接子进程 PID;根进程退出后仍存活的 crashpad/renderer 子进程按记录 PID 清理。
 - 只使用 **ImageHunter 自己记录的 PID**,从不按 `msedge.exe` / `chrome.exe` 进程名清理。
 - 硬退出时保留同步 `exit` 兜底:按记录的 PID 杀树,尽力删除 Profile。
 - 下次启动会清理“owner PID 已死”的临时 Profile;不会删除用户浏览器数据。
@@ -130,10 +131,11 @@
    - 无头模式启动;
    - 通过 HTTP shutdown 正常停止;
    - 无浏览器残留。
-4. **最终进程审计**:
+4. **最终进程审计(125 项测试完成后)**:
    - ImageHunter 浏览器:0
    - 调试端口:0
    - ImageHunter 临时 Profile:0
+   - ImageHunter server 进程:0
    - 用户自己的 Edge/Chrome:未受影响。
 
 ## 8. 用户界面产品化
